@@ -1,0 +1,348 @@
+.adm {
+  width: 100%;
+  max-width: 1360px;
+  margin-inline: auto;
+  padding: 20px 16px 40px;
+  font-size: 20px;
+}
+
+.adm-loading,
+.adm-login {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  min-height: 100dvh;
+
+  form {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    width: min(100%, 320px);
+  }
+}
+
+.adm-login-title {
+  font-size: 80px;
+}
+
+.adm-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  font-size: 22px;
+  color: $color-green;
+  background: $color-black;
+  box-shadow: inset 0 0 0 3px $color-purple;
+  outline: 0;
+  resize: vertical;
+
+  &:focus {
+    box-shadow: inset 0 0 0 3px $color-green;
+  }
+}
+
+.adm-error {
+  min-height: 1.2em;
+  margin: 0;
+  color: $color-red;
+}
+
+.adm-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.adm-title {
+  font-size: clamp(36px, 6vw, 56px);
+}
+
+.adm-head-actions {
+  display: flex;
+  gap: 16px;
+}
+
+.adm-link {
+  padding: 0;
+  border: 0;
+  font-size: 22px;
+  color: $color-light-green;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+
+  &:disabled {
+    opacity: 0.4;
+  }
+}
+
+.adm-notice {
+  margin: 0 0 16px;
+  padding: 8px 14px;
+  font-size: 22px;
+  cursor: pointer;
+
+  &.is-ok {
+    color: $color-dark-purple;
+    background: $color-green;
+  }
+
+  &.is-error {
+    color: $color-white;
+    background: #8e2034;
+  }
+}
+
+.adm-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 380px) 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .adm-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.adm-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.adm-card {
+  padding: 16px 18px 18px;
+
+  h2 {
+    margin: 0 0 10px;
+    font-size: 30px;
+    font-weight: 400;
+    text-transform: uppercase;
+    color: $color-green;
+  }
+}
+
+.adm-muted {
+  color: $color-gray;
+
+  b {
+    font-weight: 400;
+    color: $color-light-green;
+  }
+}
+
+.adm-status {
+  margin: 0 0 4px;
+  font-size: 24px;
+
+  b {
+    font-weight: 400;
+  }
+}
+
+.adm-status-lobby {
+  color: $color-gold;
+}
+
+.adm-status-running {
+  color: $color-green;
+}
+
+.adm-status-finished {
+  color: $color-red;
+}
+
+.adm-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.adm-table-wrap {
+  overflow-x: auto;
+}
+
+.adm-table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th {
+    font-weight: 400;
+    text-align: left;
+    color: $color-gray;
+    padding: 4px 8px;
+  }
+
+  td {
+    padding: 6px 8px;
+    vertical-align: middle;
+    border-top: 2px solid $color-purple;
+  }
+
+  b {
+    font-weight: 400;
+    color: $color-light-green;
+  }
+
+  small {
+    display: block;
+    font-size: 16px;
+    color: $color-gray;
+  }
+}
+
+.adm-sprite {
+  width: 34px;
+}
+
+.adm-code {
+  font-size: 26px;
+  letter-spacing: 0.1em;
+  color: $color-gold;
+}
+
+.adm-route {
+  display: inline-flex;
+  gap: 4px;
+
+  i {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    font-style: normal;
+    color: $color-light-green;
+    background: $color-purple;
+    box-shadow: inset 0 0 0 2px $color-black;
+  }
+
+  i.done {
+    color: $color-dark-purple;
+    background: $color-green;
+  }
+
+  i.next {
+    box-shadow: inset 0 0 0 2px $color-gold;
+  }
+}
+
+.adm-done {
+  color: $color-gold !important;
+}
+
+.adm-del {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  color: $color-white;
+  background: #8e2034;
+  box-shadow: inset 0 0 0 2px $color-black;
+}
+
+.adm-cps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.adm-cp {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: rgba($color-dark-purple, 0.8);
+  box-shadow: inset 0 0 0 2px $color-purple;
+}
+
+.adm-cp-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.adm-cp-num {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  font-size: 28px;
+  color: $color-dark-purple;
+  background: $color-green;
+  box-shadow: inset 0 0 0 3px $color-black;
+}
+
+.adm-cp-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+
+  code {
+    font-family: $font-pixel;
+    color: $color-light-green;
+    letter-spacing: 0.08em;
+  }
+
+  .px-btn {
+    min-height: 40px;
+    font-size: 22px;
+  }
+}
+
+.adm-log {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 90px 1fr 60px 150px;
+    gap: 8px;
+  }
+
+  b {
+    font-weight: 400;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  em {
+    font-style: normal;
+  }
+
+  .is-ok em {
+    color: $color-green;
+  }
+
+  .is-bad em {
+    color: $color-red;
+  }
+}
+
+.adm-inline {
+  display: flex;
+  gap: 10px;
+}
+
+.adm-map .tmap {
+  max-width: 340px;
+  margin-inline: auto;
+}

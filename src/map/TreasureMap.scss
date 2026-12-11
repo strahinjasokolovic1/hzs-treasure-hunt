@@ -1,0 +1,218 @@
+// Mapa je platno 180 x 240 piksela; sve na njoj se postavlja u procentima, pa se skalira zajedno.
+.tmap {
+  position: relative;
+  // Svoj sloj: z-index likova ne sme da izadje iznad zaglavlja i prozora preko mape.
+  isolation: isolate;
+  width: 100%;
+  aspect-ratio: 180 / 240;
+  overflow: hidden;
+  container-type: inline-size;
+  background: $color-dark-purple;
+  box-shadow: inset 0 0 0 3px $color-black;
+  user-select: none;
+}
+
+.tmap-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+// Duse sa sajta lebde iznad groblja.
+.tmap-soul {
+  position: absolute;
+  width: 9cqw;
+  opacity: 0.85;
+  pointer-events: none;
+  animation: tmap-float 4.2s ease-in-out infinite alternate;
+}
+
+.tmap-soul--1 {
+  left: 6%;
+  top: 46%;
+}
+
+.tmap-soul--2 {
+  left: 80%;
+  top: 74%;
+  width: 7cqw;
+  animation-duration: 3.4s;
+  animation-delay: -1.2s;
+}
+
+@keyframes tmap-float {
+  from { transform: translateY(0) rotate(-4deg); }
+  to { transform: translateY(-2.2cqw) rotate(4deg); }
+}
+
+// ---------- Checkpointi ----------
+
+.tmap-node {
+  position: absolute;
+  z-index: 1;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 9cqw;
+  height: 9cqw;
+  pointer-events: none;
+}
+
+.tmap-node-num {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-size: 7cqw;
+  line-height: 1;
+  color: $color-light-green;
+  background: $color-purple;
+  box-shadow:
+    inset 0 0 0 0.6cqw $color-black,
+    inset 0 0 0 1.2cqw $color-light-purple;
+  @include pixel-corners(1.2cqw);
+}
+
+.tmap-node--reached .tmap-node-num {
+  color: $color-dark-purple;
+  background: $color-green;
+  box-shadow:
+    inset 0 0 0 0.6cqw $color-black,
+    inset 0 0 0 1.2cqw $color-dark-green;
+}
+
+.tmap-node--next .tmap-node-num {
+  animation: tmap-next 1s steps(2) infinite;
+}
+
+@keyframes tmap-next {
+  50% {
+    color: $color-dark-purple;
+    background: $color-light-green;
+  }
+}
+
+// START tabla stoji ispod tacke starta, timovi stoje iznad nje.
+.tmap-node--start {
+  width: auto;
+  height: auto;
+  transform: translate(-50%, 10%);
+}
+
+.tmap-node-label {
+  padding: 0.4cqw 1.6cqw 0.8cqw;
+  font-size: 5.4cqw;
+  line-height: 1;
+  color: $color-dark-purple;
+  background: $color-gold;
+  box-shadow: inset 0 0 0 0.6cqw $color-black;
+}
+
+.tmap-chest {
+  position: absolute;
+  bottom: 86%;
+  width: 7.8cqw;
+  image-rendering: pixelated;
+  animation: tmap-chest 1.6s steps(2) infinite;
+  filter: drop-shadow(0 0 1.4cqw rgba($color-gold, 0.7));
+}
+
+@keyframes tmap-chest {
+  50% { transform: translateY(-0.6cqw); }
+}
+
+// ---------- Timovi ----------
+
+.tmap-team {
+  position: absolute;
+  width: 8.9cqw;
+  padding: 0;
+  border: 0;
+  background: none;
+  transform: translate(-50%, -100%);
+  transition:
+    left 1.4s cubic-bezier(0.5, 0, 0.3, 1),
+    top 1.4s cubic-bezier(0.5, 0, 0.3, 1);
+  cursor: pointer;
+
+  img {
+    display: block;
+    width: 100%;
+    image-rendering: pixelated;
+    filter: drop-shadow(0 0.5cqw 0 rgba($color-black, 0.6));
+    animation: tmap-bob 0.9s steps(2) infinite;
+  }
+
+  &:nth-of-type(3n) img {
+    animation-delay: -0.3s;
+  }
+
+  &:nth-of-type(3n + 1) img {
+    animation-delay: -0.6s;
+  }
+}
+
+@keyframes tmap-bob {
+  50% { transform: translateY(-0.6cqw); }
+}
+
+.tmap-team--mine {
+  width: 11cqw;
+
+  img {
+    filter:
+      drop-shadow(0.5cqw 0 0 $color-light-green)
+      drop-shadow(-0.5cqw 0 0 $color-light-green)
+      drop-shadow(0 0.5cqw 0 $color-light-green)
+      drop-shadow(0 -0.5cqw 0 $color-light-green);
+  }
+}
+
+.tmap-team-you {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translate(-50%, -1cqw);
+  padding: 0 1.2cqw 0.4cqw;
+  font-size: 4.6cqw;
+  line-height: 1;
+  color: $color-dark-purple;
+  background: $color-light-green;
+  box-shadow: inset 0 0 0 0.5cqw $color-black;
+  white-space: nowrap;
+  animation: tmap-bob 0.9s steps(2) infinite;
+}
+
+.tmap-team--done img {
+  filter: drop-shadow(0 0 1.2cqw rgba($color-gold, 0.9));
+}
+
+.tmap-tooltip {
+  position: absolute;
+  z-index: 1000;
+  transform: translate(-50%, -100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 60cqw;
+  padding: 1cqw 2.4cqw 1.4cqw;
+  font-size: 4.8cqw;
+  line-height: 1.05;
+  text-align: center;
+  color: $color-white;
+  background: rgba($color-black, 0.92);
+  box-shadow: inset 0 0 0 0.6cqw $color-green;
+  pointer-events: none;
+
+  strong {
+    font-weight: 400;
+    color: $color-green;
+    overflow-wrap: anywhere;
+  }
+
+  span {
+    font-size: 4cqw;
+    color: $color-light-green;
+  }
+}

@@ -1,0 +1,24 @@
+# Zavisnosti i build
+node_modules
+dist
+dist-ssr
+*.tsbuildinfo
+.vite
+.eslintcache
+
+# Kljucevi i lokalna podesavanja (Supabase URL/kljuc su u .env.local)
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+
+# Supabase CLI (lokalni stek i privremeni fajlovi)
+supabase/.temp
+supabase/.branches
+supabase/functions/.env
+supabase/functions/.sandbox-*
+
+# Claude Code
+.claude/*

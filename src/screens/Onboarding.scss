@@ -1,0 +1,358 @@
+.ob {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 520px;
+  min-height: 100dvh;
+  margin-inline: auto;
+  padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+  text-align: center;
+}
+
+.ob-row {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.ob-error {
+  color: $color-red;
+  text-shadow: 0 2px 0 $color-black;
+}
+
+// ---------- Landing ----------
+
+.ob-landing {
+  justify-content: space-between;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
+.ob-landing-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4vh;
+}
+
+.ob-badge {
+  padding: 2px 12px 4px;
+  font-size: 22px;
+  color: $color-dark-purple;
+  background: $color-light-green;
+  box-shadow: inset 0 0 0 3px $color-black;
+  @include pixel-corners(3px);
+}
+
+.ob-landing-title {
+  font-size: clamp(72px, 22vw, 112px);
+  animation: ob-title-glow 3.2s steps(1) infinite;
+}
+
+// Kao naslov na sajtu: povremeno kratko trepne.
+@keyframes ob-title-glow {
+  0%, 92%, 96%, 100% { filter: none; }
+  94% { filter: brightness(1.6) drop-shadow(0 0 10px $color-green); }
+}
+
+.ob-landing-sub {
+  margin: 6px 0 0;
+  font-size: 24px;
+  color: $color-light-green;
+}
+
+.ob-parade {
+  width: calc(100% + 40px);
+  margin-inline: -20px;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+
+.ob-parade-track {
+  display: flex;
+  gap: 18px;
+  width: max-content;
+  animation: ob-parade 22s linear infinite;
+}
+
+.ob-parade-sprite {
+  width: 64px;
+  animation: ob-hop 0.8s steps(2) infinite;
+
+  &:nth-child(2n) {
+    animation-delay: -0.4s;
+  }
+
+  &.is-taken {
+    opacity: 0.35;
+    filter: grayscale(1);
+  }
+}
+
+@keyframes ob-parade {
+  to { transform: translateX(calc(-50% - 9px)); }
+}
+
+@keyframes ob-hop {
+  50% { transform: translateY(-4px); }
+}
+
+.ob-landing-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  width: min(100%, 340px);
+}
+
+.ob-landing-status {
+  min-height: 1.2em;
+  margin: 2px 0 0;
+  font-size: 20px;
+  color: $color-light-green;
+  opacity: 0.85;
+}
+
+.ob-graveyard {
+  display: block;
+  width: calc(100% + 40px);
+  margin-inline: -20px;
+  margin-top: 16px;
+}
+
+// ---------- Forma (ime, kod) ----------
+
+.ob-form {
+  justify-content: center;
+  gap: 8px;
+}
+
+.ob-form-title {
+  font-size: clamp(56px, 16vw, 80px);
+}
+
+.ob-form-text {
+  margin: 10px 0 18px;
+  font-size: 24px;
+  color: $color-light-green;
+}
+
+.ob-form-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.ob-terminal {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: $color-black;
+  box-shadow:
+    inset 0 0 0 3px $color-dark-green,
+    0 0 0 3px $color-black;
+  @include pixel-corners(4px);
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    font-size: 32px;
+    color: $color-green;
+    caret-color: $color-light-green;
+    background: transparent;
+
+    &::placeholder {
+      color: $color-dark-gray;
+    }
+  }
+}
+
+.ob-terminal-prompt {
+  font-size: 32px;
+  color: $color-dark-green;
+  animation: px-dot 1s steps(1) infinite;
+}
+
+.ob-terminal-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 1.2em;
+  font-size: 20px;
+  text-align: left;
+  color: $color-gray;
+}
+
+// 4 polja za kod: pravi input je providan preko njih (tastatura telefona, nalepi kod).
+.ob-code {
+  position: relative;
+  display: flex;
+  gap: 12px;
+}
+
+.ob-code-box {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 80px;
+  font-size: 60px;
+  color: $color-green;
+  background: $color-black;
+  box-shadow: inset 0 0 0 3px $color-purple;
+  @include pixel-corners(4px);
+
+  &.is-active {
+    box-shadow: inset 0 0 0 3px $color-green;
+    animation: ob-blink 0.9s steps(1) infinite;
+  }
+}
+
+@keyframes ob-blink {
+  50% { box-shadow: inset 0 0 0 3px $color-purple; }
+}
+
+.ob-code.is-error .ob-code-box {
+  box-shadow: inset 0 0 0 3px $color-red;
+  animation: ob-shake 0.3s steps(3);
+}
+
+@keyframes ob-shake {
+  33% { transform: translateX(-4px); }
+  66% { transform: translateX(4px); }
+}
+
+.ob-code-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  font-size: 16px;
+}
+
+.ob-code-msg {
+  min-height: 1.4em;
+  margin: 12px 0 8px;
+  font-size: 22px;
+}
+
+.ob-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 84px);
+  gap: 10px;
+}
+
+.ob-key {
+  height: 64px;
+  border: 0;
+  font-size: 40px;
+  color: $color-light-green;
+  background: $color-purple;
+  box-shadow:
+    inset 0 0 0 3px $color-black,
+    inset 0 -5px 0 3px $color-dark-purple;
+  @include pixel-corners(4px);
+
+  &:active {
+    transform: translateY(3px);
+    background: $color-light-purple;
+  }
+}
+
+.ob-key--muted {
+  font-size: 32px;
+  color: $color-gray;
+  background: $color-dark-purple;
+}
+
+// ---------- Kod posle prijave ----------
+
+.ob-reveal {
+  justify-content: center;
+  gap: 10px;
+}
+
+.ob-reveal-hero {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 200px;
+  height: 220px;
+}
+
+.ob-reveal-glow {
+  position: absolute;
+  inset: 20px 10px 0;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 55%, transparent), transparent);
+  animation: ob-pulse 1.6s steps(4) infinite alternate;
+}
+
+@keyframes ob-pulse {
+  to { opacity: 0.45; transform: scale(0.9); }
+}
+
+.ob-reveal-sprite {
+  position: relative;
+  width: 160px;
+  animation: ob-drop 0.6s steps(6) both;
+}
+
+@keyframes ob-drop {
+  from { transform: translateY(-120px); opacity: 0; }
+  70% { transform: translateY(8px); opacity: 1; }
+}
+
+.ob-reveal-team {
+  font-size: clamp(40px, 12vw, 60px);
+  overflow-wrap: anywhere;
+}
+
+.ob-reveal-char {
+  margin: 0 0 8px;
+  font-size: 24px;
+  color: var(--accent);
+}
+
+.ob-reveal-code {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-bottom: 16px;
+  padding: 20px 18px;
+}
+
+.ob-reveal-code-label {
+  font-size: 24px;
+  text-transform: uppercase;
+}
+
+.ob-reveal-digits {
+  display: flex;
+  gap: 10px;
+
+  span {
+    display: grid;
+    place-items: center;
+    width: 58px;
+    height: 72px;
+    font-size: 64px;
+    color: $color-green;
+    background: $color-dark-purple;
+    box-shadow: inset 0 0 0 3px $color-black;
+    @include pixel-corners(4px);
+  }
+}
+
+.ob-reveal-code-help {
+  font-size: 20px;
+  line-height: 1.1;
+}

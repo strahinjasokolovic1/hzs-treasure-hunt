@@ -1,0 +1,38 @@
+export type GameStatus = 'lobby' | 'running' | 'finished';
+
+export type Game = {
+  status: GameStatus;
+  started_at: string | null;
+  finished_at: string | null;
+};
+
+/** Javni podaci tima: vide ih svi na mapi. */
+export type PublicTeam = {
+  id: string;
+  name: string;
+  character_id: number;
+  progress: number;
+  created_at?: string;
+  finished_at: string | null;
+};
+
+export type Hint = { step: number; text: string };
+
+export type Me = {
+  team: PublicTeam;
+  code: string;
+  has_route: boolean;
+  hints: Hint[];
+};
+
+export type AuthResult = {
+  token: string;
+  code: string;
+  team: PublicTeam;
+};
+
+export type ScanResult =
+  | { ok: true; step: number; finished: boolean; rank: number | null; team: PublicTeam; hints: Hint[] }
+  | { ok: false; error: string };
+
+export const TOTAL_CHECKPOINTS = 5;

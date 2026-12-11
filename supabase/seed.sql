@@ -1,0 +1,1 @@
+-- Lokalni seed: prazan. Pocetni checkpointi i admin lozinka su u migraciji.

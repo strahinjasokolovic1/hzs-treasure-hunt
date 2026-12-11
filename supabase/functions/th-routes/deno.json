@@ -1,0 +1,6 @@
+{
+  "imports": {
+    "random-js": "npm:random-js@2.1.0",
+    "js-combinatorics": "npm:js-combinatorics@2.1.4"
+  }
+}

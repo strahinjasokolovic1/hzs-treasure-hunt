@@ -1,0 +1,117 @@
+.qrp-msg {
+  padding: 40px;
+  font-size: 26px;
+  text-align: center;
+}
+
+.qrp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  padding: 24px;
+}
+
+.qrp-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 20px;
+
+  a {
+    color: $color-light-green;
+  }
+
+  button {
+    padding: 8px 20px;
+    border: 0;
+    font-size: 26px;
+    color: $color-dark-purple;
+    background: $color-green;
+    box-shadow: inset 0 0 0 3px $color-black;
+  }
+}
+
+.qrp-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 210mm;
+  max-width: 100%;
+  min-height: 297mm;
+  padding: 16mm;
+  color: $color-black;
+  background: #fff;
+  text-align: center;
+
+  h1 {
+    margin: 0;
+    font-size: 64px;
+    font-weight: 400;
+    text-transform: uppercase;
+  }
+}
+
+.qrp-lead {
+  margin: 0;
+  font-size: 30px;
+}
+
+.qrp-code {
+  width: 130mm;
+  max-width: 100%;
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+}
+
+.qrp-manual {
+  margin: 0;
+  font-size: 30px;
+
+  b {
+    font-weight: 400;
+    letter-spacing: 0.15em;
+  }
+}
+
+.qrp-foot {
+  margin-top: auto;
+  font-size: 16px;
+  color: $color-gray;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+
+  body::before {
+    display: none;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  .qrp {
+    padding: 0;
+    gap: 0;
+  }
+
+  .qrp-toolbar {
+    display: none;
+  }
+
+  .qrp-page {
+    break-after: page;
+    height: 297mm;
+  }
+}
