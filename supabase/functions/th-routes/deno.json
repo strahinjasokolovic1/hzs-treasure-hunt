@@ -1,6 +1,6 @@
 {
   "imports": {
-    "random-js": "../.sandbox-vendor/random-js.esm.js",
-    "js-combinatorics": "../.sandbox-vendor/combinatorics.js"
+    "random-js": "npm:random-js@2.1.0",
+    "js-combinatorics": "npm:js-combinatorics@2.1.4"
   }
 }
