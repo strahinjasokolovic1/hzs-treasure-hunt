@@ -1,10 +1,10 @@
-// Mapa je platno 180 x 240 piksela; sve na njoj se postavlja u procentima, pa se skalira zajedno.
+// Mapa je platno 180 x 340 piksela; sve na njoj se postavlja u procentima, pa se skalira zajedno.
 .tmap {
   position: relative;
   // Svoj sloj: z-index likova ne sme da izadje iznad zaglavlja i prozora preko mape.
   isolation: isolate;
   width: 100%;
-  aspect-ratio: 180 / 240;
+  aspect-ratio: 180 / 340;
   overflow: hidden;
   container-type: inline-size;
   background: $color-dark-purple;
@@ -17,33 +17,6 @@
   width: 100%;
   height: 100%;
   image-rendering: pixelated;
-}
-
-// Duse sa sajta lebde iznad groblja.
-.tmap-soul {
-  position: absolute;
-  width: 9cqw;
-  opacity: 0.85;
-  pointer-events: none;
-  animation: tmap-float 4.2s ease-in-out infinite alternate;
-}
-
-.tmap-soul--1 {
-  left: 6%;
-  top: 46%;
-}
-
-.tmap-soul--2 {
-  left: 80%;
-  top: 74%;
-  width: 7cqw;
-  animation-duration: 3.4s;
-  animation-delay: -1.2s;
-}
-
-@keyframes tmap-float {
-  from { transform: translateY(0) rotate(-4deg); }
-  to { transform: translateY(-2.2cqw) rotate(4deg); }
 }
 
 // ---------- Checkpointi ----------
@@ -64,9 +37,9 @@
   position: absolute;
   left: 50%;
   bottom: 50%;
-  width: 12.4cqw;
+  width: 21cqw;
   aspect-ratio: 74 / 116;
-  transform: translate(-50%, 1.4cqw);
+  transform: translate(-50%, 2.2cqw);
 
   img {
     position: absolute;
@@ -99,7 +72,7 @@
 
 @keyframes tmap-next {
   50% {
-    transform: translate(-50%, 0.6cqw);
+    transform: translate(-50%, 1.2cqw);
     filter: drop-shadow(0 0 1.4cqw rgba($color-green, 0.9));
   }
 }
@@ -109,8 +82,8 @@
   position: absolute;
   left: 50%;
   bottom: 50%;
-  width: 14cqw;
-  transform: translate(-50%, 1.6cqw);
+  width: 25cqw;
+  transform: translate(-50%, 2.6cqw);
   image-rendering: pixelated;
   filter: drop-shadow(0 0 1.4cqw rgba($color-gold, 0.55));
 }
@@ -139,7 +112,7 @@
 
 .tmap-team {
   position: absolute;
-  width: 8.9cqw;
+  width: 13.5cqw;
   padding: 0;
   border: 0;
   background: none;
@@ -171,7 +144,7 @@
 }
 
 .tmap-team--mine {
-  width: 11cqw;
+  width: 15.5cqw;
 
   img {
     filter:

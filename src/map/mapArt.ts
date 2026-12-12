@@ -1,18 +1,19 @@
-// Mapa treasure hunta: pixel art 180 x 240, crta se jednom na platnu (kao igrica na sajtu HZS 2026).
+// Mapa treasure hunta: pixel art 180 x 340, crta se jednom na platnu (kao igrica na sajtu HZS 2026).
 // Nebo sa mesecom, fakultet na horizontu, brda u ditheringu (kao pozadina naslovne strane),
-// groblje sa spomenicima i barama sluzi, i isprekidana staza kroz 5 checkpointa.
+// cisto tamno tlo i debela isprekidana staza kroz 5 checkpointa. Grobovi, kovceg i likovi su
+// slike preko platna (TreasureMap.tsx), pa su krupni i ostri.
 
 export const MAP_W = 180;
-export const MAP_H = 240;
+export const MAP_H = 340;
 
 /** Polozaji na mapi (u pikselima mape): 0 = start, 1..5 = checkpoint po redu napretka. */
 export const NODES: { x: number; y: number }[] = [
-  { x: 90, y: 222 },
-  { x: 38, y: 190 },
-  { x: 140, y: 160 },
-  { x: 44, y: 126 },
-  { x: 138, y: 96 },
-  { x: 86, y: 64 },
+  { x: 90, y: 322 },
+  { x: 46, y: 278 },
+  { x: 134, y: 230 },
+  { x: 46, y: 182 },
+  { x: 134, y: 136 },
+  { x: 90, y: 92 },
 ];
 
 const C = {
@@ -28,6 +29,7 @@ const C = {
   white: '#E3E9F2',
   black: '#1C160D',
   gold: '#F2D45C',
+  ground: '#1A0D1F',
 };
 
 function hash(x: number, y: number, seed = 0): number {
@@ -75,47 +77,55 @@ export function pathPoints(): { x: number; y: number }[] {
 
 type Px = (x: number, y: number, color: string) => void;
 
+const SKY_H = 92;
+
 function drawSky(px: Px) {
   // Tri pojasa neba sa dithering prelazima (svetloljubicasta -> ljubicasta -> tamna).
-  for (let y = 0; y < 96; y++) {
+  for (let y = 0; y < SKY_H + 20; y++) {
     for (let x = 0; x < MAP_W; x++) {
-      const t = y / 96;
+      const t = y / SKY_H;
       let col = C.lightPurple;
       if (t > 0.35) col = dither(x, y) < (t - 0.35) * 3 ? C.purple : C.lightPurple;
       if (t > 0.68) col = dither(x, y) < (t - 0.68) * 3.2 ? C.darkPurple : C.purple;
       px(x, y, col);
     }
   }
-  // zvezde
-  for (let i = 0; i < 46; i++) {
+  // malo zvezda, samo visoko na nebu
+  for (let i = 0; i < 18; i++) {
     const x = Math.floor(hash(i, 1, 7) * MAP_W);
-    const y = Math.floor(hash(i, 2, 7) * 60);
-    px(x, y, hash(i, 3, 7) > 0.7 ? C.lightGreen : C.white);
+    const y = Math.floor(4 + hash(i, 2, 7) * 40);
+    px(x, y, C.white);
+    if (hash(i, 3, 7) > 0.75) {
+      px(x - 1, y, C.lightGreen);
+      px(x + 1, y, C.lightGreen);
+      px(x, y - 1, C.lightGreen);
+      px(x, y + 1, C.lightGreen);
+    }
   }
   // mesec (kao na naslovnoj strani) sa par kratera
   const mx = 146;
-  const my = 24;
-  for (let y = -15; y <= 15; y++) {
-    for (let x = -15; x <= 15; x++) {
+  const my = 26;
+  for (let y = -16; y <= 16; y++) {
+    for (let x = -16; x <= 16; x++) {
       const d = x * x + y * y;
-      if (d <= 14.5 * 14.5) px(mx + x, my + y, C.white);
-      else if (d <= 16.5 * 16.5 && dither(mx + x, my + y) < 0.35) px(mx + x, my + y, C.lightGreen);
+      if (d <= 15.5 * 15.5) px(mx + x, my + y, C.white);
+      else if (d <= 17.5 * 17.5 && dither(mx + x, my + y) < 0.35) px(mx + x, my + y, C.lightGreen);
     }
   }
-  for (const [cx, cy, r] of [[-5, -3, 3], [4, 5, 2], [6, -6, 1.5]] as const) {
-    for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (x * x + y * y <= r * r) px(mx + cx + x, my + cy + y, '#C9D0DC');
+  for (const [cx, cy, r] of [[-5, -3, 3.2], [5, 5, 2.2], [6, -6, 1.6]] as const) {
+    for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (x * x + y * y <= r * r) px(mx + cx + x, my + cy + y, '#C9D0DC');
   }
 }
 
 function drawBuilding(px: Px) {
-  // Fakultet na horizontu: blok sa prozorima koji svetle (kao zgrade na naslovnoj).
-  const base = 78;
+  // Fakultet na horizontu: blokovi sa prozorima koji svetle (kao zgrade na naslovnoj).
+  const base = 84;
   const blocks = [
-    { x: 14, w: 22, h: 26 },
-    { x: 36, w: 34, h: 38 },
-    { x: 70, w: 16, h: 22 },
-    { x: 100, w: 26, h: 30 },
-    { x: 126, w: 14, h: 18 },
+    { x: 8, w: 26, h: 26 },
+    { x: 34, w: 36, h: 40 },
+    { x: 70, w: 14, h: 20 },
+    { x: 106, w: 28, h: 32 },
+    { x: 134, w: 18, h: 20 },
   ];
   for (const b of blocks) {
     for (let y = base - b.h; y < base; y++) {
@@ -124,110 +134,54 @@ function drawBuilding(px: Px) {
         px(x, y, edge ? C.black : C.deepPurple);
       }
     }
-    for (let y = base - b.h + 3; y < base - 3; y += 4) {
-      for (let x = b.x + 3; x < b.x + b.w - 3; x += 4) {
+    for (let y = base - b.h + 4; y < base - 4; y += 5) {
+      for (let x = b.x + 4; x < b.x + b.w - 4; x += 5) {
         const r = hash(x, y, 3);
-        if (r < 0.45) continue;
-        const col = r > 0.86 ? C.gold : r > 0.62 ? C.green : C.purple;
-        px(x, y, col);
-        px(x + 1, y, col);
-        px(x, y + 1, col);
-        px(x + 1, y + 1, col);
+        if (r < 0.4) continue;
+        const col = r > 0.85 ? C.gold : r > 0.6 ? C.green : C.purple;
+        for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 2; dx++) px(x + dx, y + dy, col);
       }
     }
   }
   // antena sa crvenim svetlom
-  for (let y = base - 46; y < base - 38; y++) px(52, y, C.black);
-  px(52, base - 47, '#E0475E');
+  for (let y = base - 50; y < base - 40; y++) px(52, y, C.black);
+  px(52, base - 51, '#E0475E');
 }
 
 function drawHills(px: Px) {
   const layers = [
-    { top: 72, amp: 10, scale: 26, seed: 11, a: C.purple, b: C.darkPurple },
-    { top: 86, amp: 9, scale: 20, seed: 23, a: C.darkPurple, b: C.deepPurple },
-    { top: 100, amp: 7, scale: 16, seed: 37, a: C.deepPurple, b: C.black },
+    { top: 80, amp: 9, scale: 30, seed: 11, a: C.purple, b: C.darkPurple },
+    { top: 96, amp: 8, scale: 24, seed: 23, a: C.darkPurple, b: C.deepPurple },
+    { top: 112, amp: 6, scale: 20, seed: 37, a: C.deepPurple, b: C.ground },
   ];
   for (const L of layers) {
     for (let x = 0; x < MAP_W; x++) {
       const ridge = Math.round(L.top + (smoothNoise1d(x, L.scale, L.seed) - 0.5) * 2 * L.amp);
       for (let y = ridge; y < MAP_H; y++) {
-        const depth = (y - ridge) / 60;
+        const depth = (y - ridge) / 50;
         px(x, y, dither(x, y) < depth * 0.9 ? L.b : L.a);
       }
     }
   }
-  // tlo: tamno sa sitnom travom (svetlije tackice) da ne bude ravna povrsina
-  for (let y = 108; y < MAP_H; y++) {
-    for (let x = 0; x < MAP_W; x++) {
-      const r = hash(x, y, 91);
-      if (r > 0.985) px(x, y, C.purple);
-      else if (r > 0.975) px(x, y, C.darkGreen);
-    }
-  }
-}
-
-const TOMB = ['.kkkk.', 'kssssk', 'kswssk', 'kssssk', 'kstssk', 'kssssk', 'kkkkkk'];
-const CROSS = ['..k..', '.ksk.', 'kssss', '.ksk.', '.ksk.', '.ksk.', 'kkkkk'];
-const TREE = [
-  '..k...k..',
-  'k.k..k..k',
-  '.kk.k..k.',
-  '..kkk.k..',
-  '...kkk...',
-  '...kk....',
-  '...kk....',
-  '..kkkk...',
-];
-const PUDDLE = ['..kkkkkk..', '.kggllggk.', 'kdggggggdk', '.kddddddk.', '..kkkkkk..'];
-
-function stamp(px: Px, art: string[], ox: number, oy: number) {
-  const map: Record<string, string> = { k: C.black, s: C.gray, t: C.darkGray, w: C.white, g: C.green, l: C.lightGreen, d: C.darkGreen };
-  art.forEach((row, y) => [...row].forEach((ch, x) => ch !== '.' && px(ox + x, oy + y, map[ch])));
-}
-
-function nearPath(x: number, y: number, path: { x: number; y: number }[], r: number) {
-  for (let i = 0; i < path.length; i += 6) {
-    const p = path[i];
-    if (Math.abs(p.x - x) < r && Math.abs(p.y - y) < r) return true;
-  }
-  return false;
-}
-
-function drawGraveyard(px: Px, path: { x: number; y: number }[]) {
-  const props: { art: string[]; w: number; h: number }[] = [
-    { art: TOMB, w: 6, h: 7 },
-    { art: CROSS, w: 5, h: 7 },
-    { art: TOMB, w: 6, h: 7 },
-    { art: TREE, w: 9, h: 8 },
-    { art: PUDDLE, w: 10, h: 5 },
-  ];
-  let placed = 0;
-  for (let i = 0; i < 400 && placed < 26; i++) {
-    const p = props[Math.floor(hash(i, 5, 55) * props.length)];
-    const x = Math.floor(4 + hash(i, 6, 55) * (MAP_W - 8 - p.w));
-    const y = Math.floor(104 + hash(i, 7, 55) * (MAP_H - 108 - p.h));
-    if (nearPath(x + p.w / 2, y + p.h / 2, path, 14)) continue;
-    stamp(px, p.art, x, y);
-    placed++;
-  }
 }
 
 function drawPath(px: Px, path: { x: number; y: number }[]) {
-  // Isprekidana linija: 4 px crtica, 3 px razmak, sa senkom ispod.
+  // Debela isprekidana staza: crtice 7 px, razmak 5 px, sa crnim obodom i senkom.
+  const marks: { x: number; y: number }[] = [];
   let dist = 0;
   let last = path[0];
   for (const p of path) {
     dist += Math.hypot(p.x - last.x, p.y - last.y);
     last = p;
-    if (dist % 7 > 4) continue;
-    const x = Math.round(p.x);
-    const y = Math.round(p.y);
-    px(x, y + 2, C.black);
-    px(x + 1, y + 2, C.black);
-    px(x, y + 1, C.darkGreen);
-    px(x + 1, y + 1, C.darkGreen);
-    px(x, y, C.lightGreen);
-    px(x + 1, y, C.lightGreen);
+    if (dist % 12 < 7) marks.push({ x: Math.round(p.x), y: Math.round(p.y) });
+  }
+  // senka i obod
+  for (const m of marks) {
+    for (let dy = -2; dy <= 3; dy++) for (let dx = -2; dx <= 2; dx++) px(m.x + dx, m.y + dy, C.black);
+  }
+  for (const m of marks) {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) px(m.x + dx, m.y + dy, dy === 1 ? C.darkGreen : C.green);
+    px(m.x, m.y - 1, C.lightGreen);
   }
 }
 
@@ -245,6 +199,5 @@ export function drawMap(canvas: HTMLCanvasElement) {
   drawSky(px);
   drawBuilding(px);
   drawHills(px);
-  drawGraveyard(px, path);
   drawPath(px, path);
 }

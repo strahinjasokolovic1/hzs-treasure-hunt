@@ -15,49 +15,6 @@
   image-rendering: pixelated;
 }
 
-// Kap koja padne sa sluzi: pojavi se, izduzi pa padne u koracima (kao na sajtu HZS 2026).
-.backdrop-drop {
-  position: absolute;
-  background: $color-green;
-  box-shadow: 0 0 0 2px $color-black;
-  opacity: 0;
-  transform-origin: top;
-  animation: backdrop-drop var(--drop-duration) step-end var(--drop-delay) infinite;
-}
-
-@keyframes backdrop-drop {
-  0%,
-  60% {
-    opacity: 0;
-    transform: none;
-  }
-  62% {
-    opacity: 1;
-    transform: scaleY(1);
-  }
-  70% {
-    transform: scaleY(1.6);
-  }
-  76% {
-    transform: translateY(150%);
-  }
-  82% {
-    transform: translateY(400%);
-  }
-  88% {
-    transform: translateY(800%);
-  }
-  94% {
-    opacity: 1;
-    transform: translateY(1400%);
-  }
-  96%,
-  100% {
-    opacity: 0;
-    transform: translateY(1400%);
-  }
-}
-
 @media print {
   .backdrop {
     display: none;

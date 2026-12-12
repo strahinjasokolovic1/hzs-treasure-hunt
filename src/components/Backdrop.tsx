@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef } from 'react';
 import './Backdrop.scss';
 
 // Pozadina cele aplikacije: pixel art na platnu, nacrtan jednom za velicinu ekrana.
 // Tamna ljubicasta noc sa izmaglicom pri dnu, a odozgo curi zelena sluz (kao naslovi na sajtu
-// HZS 2026). Sluz je samo pri vrhu i u nekoliko kapi, ostatak ostaje ljubicast.
+// HZS 2026). Sluz je samo uska traka pri vrhu, ostatak ostaje cist i ljubicast.
 
 const PX = 4; // jedan piksel pozadine = 4 CSS piksela
 
@@ -93,26 +93,6 @@ function draw(canvas: HTMLCanvasElement, w: number, h: number, drips: Drip[]) {
     }
   }
 
-  // Zvezdice i trunke.
-  for (let i = 0; i < (w * h) / 90; i++) {
-    const x = Math.floor(hash(i, 11, 3) * w);
-    const y = Math.floor(hash(i, 12, 3) * h * 0.8);
-    const r = hash(i, 13, 3);
-    px(x, y, r > 0.9 ? C.lightGreen : r > 0.55 ? C.lightPurple : C.purple);
-  }
-
-  // Mehurici sluzi koji se dizu sa dna (prstenovi), samo u donjem delu ekrana.
-  for (let i = 0; i < Math.max(3, w / 30); i++) {
-    const cx = Math.floor(hash(i, 21, 5) * w);
-    const cy = Math.floor(h * (0.74 + hash(i, 22, 5) * 0.24));
-    const r = 1 + Math.floor(hash(i, 23, 5) * 2.5);
-    for (let a = 0; a < 24; a++) {
-      const ang = (a / 24) * Math.PI * 2;
-      px(Math.round(cx + Math.cos(ang) * r), Math.round(cy + Math.sin(ang) * r), r > 2 ? C.darkGreen : C.green);
-    }
-    px(cx - Math.ceil(r / 2), cy - Math.ceil(r / 2), C.lightGreen);
-  }
-
   // Sluz pri vrhu: talasasta ivica, senka ispod, odsjaj gore.
   const edgeY = (x: number) => Math.round(1 + noise1d(x, 9, 4) * 2.5 + noise1d(x, 3, 8) * 1.2);
   for (let x = 0; x < w; x++) {
@@ -149,7 +129,6 @@ function draw(canvas: HTMLCanvasElement, w: number, h: number, drips: Drip[]) {
 
 export function Backdrop() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [falling, setFalling] = useState<{ left: number; top: number; duration: number; delay: number }[]>([]);
 
   useEffect(() => {
     const render = () => {
@@ -157,18 +136,7 @@ export function Backdrop() {
       if (!canvas) return;
       const w = Math.ceil(window.innerWidth / PX);
       const h = Math.ceil(window.innerHeight / PX);
-      const drips = makeDrips(w);
-      draw(canvas, w, h, drips);
-      // Iz najduzih kapi s vremena na vreme padne kap (kao kapljice ispod naslova na sajtu).
-      const longest = [...drips].sort((a, b) => b.len - a.len).slice(0, 4);
-      setFalling(
-        longest.map((d, i) => ({
-          left: d.x * PX,
-          top: (d.len + 6) * PX,
-          duration: 4.4 + hash(i, 31, 1) * 3,
-          delay: hash(i, 32, 1) * 5,
-        })),
-      );
+      draw(canvas, w, h, makeDrips(w));
     };
     render();
     let raf = 0;
@@ -186,22 +154,6 @@ export function Backdrop() {
   return (
     <div className="backdrop" aria-hidden="true">
       <canvas ref={canvasRef} className="backdrop-canvas" />
-      {falling.map((f, i) => (
-        <span
-          key={i}
-          className="backdrop-drop"
-          style={
-            {
-              left: f.left,
-              top: f.top,
-              width: PX * 2,
-              height: PX * 2,
-              '--drop-duration': `${f.duration}s`,
-              '--drop-delay': `${f.delay}s`,
-            } as CSSProperties
-          }
-        />
-      ))}
     </div>
   );
 }

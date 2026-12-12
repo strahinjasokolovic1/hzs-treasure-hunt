@@ -101,7 +101,7 @@
 
 .adm-grid {
   display: grid;
-  grid-template-columns: minmax(280px, 380px) 1fr;
+  grid-template-columns: minmax(320px, 500px) 1fr;
   gap: 16px;
   align-items: start;
 }
@@ -343,6 +343,6 @@
 }
 
 .adm-map .tmap {
-  max-width: 340px;
+  max-width: 480px;
   margin-inline: auto;
 }

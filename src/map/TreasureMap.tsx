@@ -25,33 +25,34 @@ const GRAVES = [
 ];
 
 // Mesta za timove oko checkpointa (u pikselima mape, odnos prema cvoru; y = gde su stopala).
-// Likovi stoje pored groba, ne preko broja. Prvo mesto je uvek za vas tim.
+// Likovi stoje pored groba, prema sredini mape (za grob desno se mesta preslikaju ulevo),
+// nikad preko broja. Prvo mesto je uvek za vas tim.
 const SLOTS_AROUND: [number, number][] = [
-  [19, 4],
-  [-19, 4],
-  [33, 2],
-  [-33, 2],
-  [26, 14],
-  [-26, 14],
-  [12, 17],
-  [-12, 17],
-  [0, 19],
-  [40, 12],
-  [-40, 12],
+  [31, 3],
+  [55, 3],
+  [79, 3],
+  [43, -15],
+  [67, -15],
+  [-30, 20],
+  [8, 24],
+  [32, 26],
+  [56, 26],
+  [80, 26],
+  [91, -15],
 ];
 // Start: tabla START je ispod tacke, timovi stoje u dva reda iznad nje.
 const SLOTS_START: [number, number][] = [
   [0, 1],
-  [-14, 1],
-  [14, 1],
-  [-28, 1],
-  [28, 1],
-  [-7, -8],
-  [7, -8],
-  [-21, -8],
-  [21, -8],
-  [0, -16],
-  [-35, -8],
+  [-25, 1],
+  [25, 1],
+  [-50, 1],
+  [50, 1],
+  [-12, -15],
+  [12, -15],
+  [-37, -15],
+  [37, -15],
+  [-62, -15],
+  [62, -15],
 ];
 
 type Props = {
@@ -89,11 +90,12 @@ export function TreasureMap({ teams, myTeamId, myProgress = 0 }: Props) {
       });
       list.forEach((team, i) => {
         const slots = node === 0 ? SLOTS_START : SLOTS_AROUND;
-        const [dx, dy] = slots[i % slots.length];
+        const [sx, dy] = slots[i % slots.length];
+        const dx = node > 0 && NODES[node].x > MAP_W / 2 ? -sx : sx;
         const ring = Math.floor(i / slots.length);
         out.push({
           team,
-          x: Math.min(MAP_W - 8, Math.max(8, NODES[node].x + dx + ring * 4)),
+          x: Math.min(MAP_W - 12, Math.max(12, NODES[node].x + dx + ring * 4)),
           y: NODES[node].y + dy - ring * 4,
           mine: team.id === myTeamId,
         });
@@ -107,9 +109,6 @@ export function TreasureMap({ teams, myTeamId, myProgress = 0 }: Props) {
   return (
     <div className="tmap" onClick={() => setSelected(null)}>
       <canvas ref={canvasRef} className="tmap-canvas" aria-hidden="true" />
-
-      <img className="tmap-soul tmap-soul--1" src={new URL('../assets/dusa-1.png', import.meta.url).href} alt="" />
-      <img className="tmap-soul tmap-soul--2" src={new URL('../assets/dusa-2.png', import.meta.url).href} alt="" />
 
       {NODES.map((n, i) => {
         const reached = i > 0 && i <= myProgress;
@@ -155,8 +154,8 @@ export function TreasureMap({ teams, myTeamId, myProgress = 0 }: Props) {
         <div
           className="tmap-tooltip"
           style={{
-            left: pct(Math.min(Math.max(NODES[selectedTeam.progress].x, 40), MAP_W - 40), MAP_W),
-            top: pct(NODES[selectedTeam.progress].y - 30, MAP_H),
+            left: pct(Math.min(Math.max(NODES[selectedTeam.progress].x, 48), MAP_W - 48), MAP_W),
+            top: pct(NODES[selectedTeam.progress].y - 34, MAP_H),
           }}
         >
           <strong>{teamName(selectedTeam.character_id)}</strong>
