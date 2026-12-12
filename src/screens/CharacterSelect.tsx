@@ -63,12 +63,6 @@ export function CharacterSelect({ taken, onBack, onConfirm }: Props) {
     }
   }, [current, locked, onConfirm, isTaken]);
 
-  // Na ovom ekranu nema sluzi pri vrhu pozadine.
-  useEffect(() => {
-    document.body.classList.add('no-slime');
-    return () => document.body.classList.remove('no-slime');
-  }, []);
-
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return;

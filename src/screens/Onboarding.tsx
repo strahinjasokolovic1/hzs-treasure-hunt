@@ -57,7 +57,6 @@ export function Onboarding({ teams, game, onAuthenticated }: Props) {
           <br />
           Hunt
         </SlimeTitle>
-        <p className="ob-landing-sub">Pet checkpointa. Pet hintova. Jedno blago.</p>
       </div>
 
       <div className="ob-parade" aria-hidden="true">
