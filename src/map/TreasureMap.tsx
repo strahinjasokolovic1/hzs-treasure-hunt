@@ -1,37 +1,43 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { artUrl, spriteUrl } from '@/characters/spriteUrl';
+import { spriteUrl } from '@/characters/spriteUrl';
 import { teamName } from '@/characters/characters';
 import type { PublicTeam } from '@/lib/types';
 import { drawMap, MAP_H, MAP_W, NODES } from './mapArt';
+import grob1 from '@/assets/checkpoints/grob1.png';
+import grob1Lit from '@/assets/checkpoints/grob1-aktivan.png';
+import grob2 from '@/assets/checkpoints/grob2.png';
+import grob2Lit from '@/assets/checkpoints/grob2-aktivan.png';
+import grob3 from '@/assets/checkpoints/grob3.png';
+import grob3Lit from '@/assets/checkpoints/grob3-aktivan.png';
+import grob4 from '@/assets/checkpoints/grob4.png';
+import grob4Lit from '@/assets/checkpoints/grob4-aktivan.png';
+import CHEST from '@/assets/checkpoints/kovceg.png';
 import './TreasureMap.scss';
 
-// Kovceg sa blagom na poslednjem checkpointu.
-const CHEST = [
-  '..kkkkkkkkkk..',
-  '.kyyyyyyyyyyk.',
-  'kyqqqqqqqqqqyk',
-  'kyqqqqqqqqqqyk',
-  'kkkkkkyykkkkkk',
-  'kyqqqqkykqqqyk',
-  'kyqqqqqkqqqqyk',
-  'kyqqqqqqqqqqyk',
-  'kkkkkkkkkkkkkk',
+// Checkpointi 1-4 su grobovi sa sajta HZS 2026 (Nagradni fond), svaki sa svojim brojem;
+// kad ga vas tim pronadje, grob se upali (verzija sa svetlom). Peti checkpoint je kovceg.
+// Sve slike groba su iste velicine (74 x 116), pa se obicna i upaljena poklapaju.
+const GRAVES = [
+  { idle: grob1, lit: grob1Lit },
+  { idle: grob2, lit: grob2Lit },
+  { idle: grob3, lit: grob3Lit },
+  { idle: grob4, lit: grob4Lit },
 ];
 
 // Mesta za timove oko checkpointa (u pikselima mape, odnos prema cvoru; y = gde su stopala).
-// Likovi stoje oko oznake, ne preko nje. Prvo mesto je uvek za vas tim.
+// Likovi stoje pored groba, ne preko broja. Prvo mesto je uvek za vas tim.
 const SLOTS_AROUND: [number, number][] = [
-  [16, 6],
-  [-16, 6],
-  [30, 3],
-  [-30, 3],
-  [9, -9],
-  [-9, -9],
-  [23, -10],
-  [-23, -10],
-  [0, 22],
-  [16, 21],
-  [-16, 21],
+  [19, 4],
+  [-19, 4],
+  [33, 2],
+  [-33, 2],
+  [26, 14],
+  [-26, 14],
+  [12, 17],
+  [-12, 17],
+  [0, 19],
+  [40, 12],
+  [-40, 12],
 ];
 // Start: tabla START je ispod tacke, timovi stoje u dva reda iznad nje.
 const SLOTS_START: [number, number][] = [
@@ -117,12 +123,12 @@ export function TreasureMap({ teams, myTeamId, myProgress = 0 }: Props) {
             {i === 0 ? (
               <span className="tmap-node-label">START</span>
             ) : i === NODES.length - 1 ? (
-              <>
-                <img className="tmap-chest" src={artUrl('chest', CHEST)} alt="" />
-                <span className="tmap-node-num">{i}</span>
-              </>
+              <img className="tmap-chest" src={CHEST} alt={`Checkpoint ${i}: kovčeg`} draggable={false} />
             ) : (
-              <span className="tmap-node-num">{i}</span>
+              <span className="tmap-grave">
+                <img src={GRAVES[i - 1].idle} alt={`Checkpoint ${i}`} draggable={false} />
+                <img className="tmap-grave-lit" src={GRAVES[i - 1].lit} alt="" draggable={false} />
+              </span>
             )}
           </div>
         );

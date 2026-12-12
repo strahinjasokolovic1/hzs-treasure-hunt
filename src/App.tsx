@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { HashRouter, Route, Routes } from 'react-router-dom';
+import { Backdrop } from '@/components/Backdrop';
 import { Spinner } from '@/components/Pixel';
 import { isConfigured } from '@/lib/supabase';
 import Player from '@/screens/Player';
@@ -18,6 +19,7 @@ export default function App() {
   }
   return (
     <HashRouter>
+      <Backdrop />
       <Suspense
         fallback={
           <div style={{ display: 'grid', placeItems: 'center', minHeight: '100dvh' }}>

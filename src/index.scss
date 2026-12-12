@@ -32,19 +32,6 @@ body {
   overflow-x: clip;
 }
 
-// Pozadina kao na sajtu HZS 2026: plocica sare, stoji u mestu.
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-image: url('@/assets/pozadina-sara.png');
-  background-size: 12px 24px;
-  background-repeat: repeat;
-  image-rendering: pixelated;
-}
-
 img,
 canvas {
   image-rendering: pixelated;
