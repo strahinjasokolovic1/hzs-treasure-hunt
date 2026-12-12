@@ -5,9 +5,10 @@ Mobilna veb igra za treasure hunt na fakultetu, u dizajnu sajta [HZS 2026](https
 
 ## Kako igra radi
 
-1. **Prijava tima.** Tim unosi ime i bira jednog od **10 likova** na ekranu u stilu Tekken / Mortal Kombat
-   (veliki lik na sceni, mreža portreta, kursor `P1`). Lik koji je izabrao jedan tim je zauzet za sve ostale
-   (siv, precrtan, sa imenom tima), uživo na svim telefonima. Baza to garantuje jedinstvenim indeksom.
+1. **Prijava tima.** Tim bira jednog od **10 likova** na ekranu u stilu Tekken / Mortal Kombat
+   (veliki lik na sceni, mreža portreta, kursor `P1`). Ime se ne upisuje: svaki lik ima svoje ime
+   (ZOMBI, DUŠA, VAMPIR...) i **tim se zove kao lik koji je izabrao**. Lik koji je izabrao jedan tim je zauzet za
+   sve ostale (siv, precrtan), uživo na svim telefonima. Baza to garantuje jedinstvenim indeksom.
 2. **Pristupni kod.** Posle prijave tim dobija **4-cifreni kod**. Sa njim ostali članovi tima ulaze sa svojih
    telefona („Imam kod tima”) i nastavljaju gde je tim stao. Kod se uvek vidi u zaglavlju igre (dodir na `KOD`).
 3. **Start.** Organizator u admin panelu pokreće igru. Svaki tim tada dobija **nasumičan, jedinstven redosled
@@ -97,7 +98,7 @@ Napomene:
 
 - Klijent nikad ne piše direktno u tabele (RLS: javne tabele su samo za čitanje). Sve izmene idu kroz SQL funkcije
   `th_*` (security definer) koje proveravaju token tima ili admin lozinku (bcrypt).
-- Svi vide samo ime tima, lika i broj pronađenih checkpointa. Kod, redosled i hintovi drugih timova se nikad ne šalju.
+- Svi vide samo lika (ime tima) i broj pronađenih checkpointa. Kod, redosled i hintovi drugih timova se nikad ne šalju.
 - Token uređaja se čuva u `localStorage`; u bazi je samo njegov SHA-256 heš.
 - Pogađanje 4-cifrenog koda je ograničeno na 25 pogrešnih pokušaja u 10 minuta po IP adresi (timovi na fakultetu
   dele WiFi), a pogrešna skeniranja na 20 u 5 minuta po timu.
@@ -121,4 +122,5 @@ src/
 ```
 
 Likovi se menjaju u `src/characters/characters.ts`: svaki je mreža 16 × 20 slova (`k` ivica, `g` zelena,
-`p` ljubičasta... legenda je na vrhu fajla), uz ime, opis i „statistike” za ekran izbora.
+`p` ljubičasta... legenda je na vrhu fajla), uz ime (ujedno i ime tima), opis i „statistike” za ekran izbora.
+Baza pamti samo broj lika (`character_id`), pa promena imena lika odmah menja i ime tima.

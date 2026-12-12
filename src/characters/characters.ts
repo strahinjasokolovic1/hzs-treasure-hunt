@@ -1,4 +1,4 @@
-// 10 likova za izbor tima (pixel art 16 x 20, paleta HZS 2026).
+// 10 likova za izbor tima (pixel art 16 x 20, paleta HZS 2026). Ime lika je i ime tima.
 // Slova u crtežu: k=ivica (crna), g=zelena, d=tamnozelena, l=svetlozelena, p=ljubicasta,
 // q=tamnoljubicasta, m=svetloljubicasta, s=siva, t=tamnosiva, w=bela, r=crvena, y=žuta, .=providno.
 
@@ -327,3 +327,6 @@ export const CHARACTERS: Character[] = [
 ];
 
 export const characterById = (id: number) => CHARACTERS.find((c) => c.id === id) ?? CHARACTERS[0];
+
+/** Tim nema svoje ime: zove se kao lik koji je izabrao. */
+export const teamName = (characterId: number) => characterById(characterId).name;

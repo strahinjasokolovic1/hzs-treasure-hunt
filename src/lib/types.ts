@@ -9,7 +9,7 @@ export type Game = {
 /** Javni podaci tima: vide ih svi na mapi. */
 export type PublicTeam = {
   id: string;
-  name: string;
+  /** Lik je ujedno i ime tima (teamName u characters.ts). */
   character_id: number;
   progress: number;
   created_at?: string;

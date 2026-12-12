@@ -7,9 +7,8 @@ import { sfx } from '@/lib/sound';
 import './CharacterSelect.scss';
 
 type Props = {
-  teamName: string;
-  /** character_id -> ime tima koji ga je zauzeo (uzivo). */
-  taken: Map<number, string>;
+  /** Likovi koje su drugi timovi vec izabrali (uzivo). */
+  taken: Set<number>;
   onBack: () => void;
   onConfirm: (characterId: number) => Promise<void>;
 };
@@ -19,8 +18,9 @@ const COLS = 5;
 /**
  * Izbor lika kao u fighting igrama: veliki lik na sceni, mreza portreta ispod,
  * kursor "P1" se pomera strelicama ili dodirom. Zauzeti likovi su sivi i ne mogu da se izaberu.
+ * Izabrani lik je i ime tima.
  */
-export function CharacterSelect({ teamName, taken, onBack, onConfirm }: Props) {
+export function CharacterSelect({ taken, onBack, onConfirm }: Props) {
   const firstFree = CHARACTERS.findIndex((c) => !taken.has(c.id));
   const [cursor, setCursor] = useState(Math.max(0, firstFree));
   const [locked, setLocked] = useState(false);
@@ -28,7 +28,7 @@ export function CharacterSelect({ teamName, taken, onBack, onConfirm }: Props) {
   const [animKey, setAnimKey] = useState(0);
 
   const current = CHARACTERS[cursor];
-  const takenBy = taken.get(current.id);
+  const isTaken = taken.has(current.id);
 
   const move = useCallback(
     (to: number) => {
@@ -45,9 +45,9 @@ export function CharacterSelect({ teamName, taken, onBack, onConfirm }: Props) {
 
   const confirm = useCallback(async () => {
     if (locked) return;
-    if (takenBy) {
+    if (isTaken) {
       sfx.error();
-      setError(`${current.name} je već izabrao tim „${takenBy}”.`);
+      setError(`${current.name} je već u igri. Izaberite drugog lika.`);
       return;
     }
     sfx.select();
@@ -61,7 +61,7 @@ export function CharacterSelect({ teamName, taken, onBack, onConfirm }: Props) {
       setError(toApiError(e).message);
       setLocked(false);
     }
-  }, [current, locked, onConfirm, takenBy]);
+  }, [current, locked, onConfirm, isTaken]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -87,11 +87,11 @@ export function CharacterSelect({ teamName, taken, onBack, onConfirm }: Props) {
       <header className="cs-head">
         <h2 className="cs-title">Izaberi lika</h2>
         <span className="cs-player">
-          <b>P1</b> {teamName}
+          <b>P1</b> Lik je i ime vašeg tima
         </span>
       </header>
 
-      <section className={`cs-stage ${takenBy ? 'cs-stage--taken' : ''}`} aria-live="polite">
+      <section className={`cs-stage ${isTaken ? 'cs-stage--taken' : ''}`} aria-live="polite">
         <div className="cs-stage-lines" aria-hidden="true" />
         <div className="cs-stage-figure" key={`f${animKey}`}>
           <div className="cs-stage-spot" aria-hidden="true" />
@@ -115,10 +115,10 @@ export function CharacterSelect({ teamName, taken, onBack, onConfirm }: Props) {
             ))}
           </dl>
         </div>
-        {takenBy && (
+        {isTaken && (
           <div className="cs-taken-stamp">
             Zauzet
-            <small>{takenBy}</small>
+            <small>već je u igri</small>
           </div>
         )}
         {locked && <div className="cs-ready">Spreman!</div>}
@@ -126,21 +126,21 @@ export function CharacterSelect({ teamName, taken, onBack, onConfirm }: Props) {
 
       <div className="cs-grid" role="listbox" aria-label="Likovi">
         {CHARACTERS.map((c, i) => {
-          const isTaken = taken.has(c.id);
+          const cellTaken = taken.has(c.id);
           return (
             <button
               key={c.id}
               type="button"
               role="option"
               aria-selected={i === cursor}
-              aria-label={`${c.name}${isTaken ? ', zauzet' : ''}`}
-              className={`cs-cell ${i === cursor ? 'is-cursor' : ''} ${isTaken ? 'is-taken' : ''}`}
+              aria-label={`${c.name}${cellTaken ? ', zauzet' : ''}`}
+              className={`cs-cell ${i === cursor ? 'is-cursor' : ''} ${cellTaken ? 'is-taken' : ''}`}
               style={{ '--cell-accent': c.accent } as React.CSSProperties}
               onClick={() => (i === cursor ? void confirm() : move(i))}
             >
               <Sprite characterId={c.id} portrait className="cs-cell-sprite" />
               {i === cursor && <span className="cs-cell-p1">P1</span>}
-              {isTaken && <span className="cs-cell-x" aria-hidden="true" />}
+              {cellTaken && <span className="cs-cell-x" aria-hidden="true" />}
             </button>
           );
         })}
@@ -154,8 +154,8 @@ export function CharacterSelect({ teamName, taken, onBack, onConfirm }: Props) {
         <PixelButton variant="ghost" onClick={onBack} disabled={locked}>
           Nazad
         </PixelButton>
-        <PixelButton size="lg" variant={takenBy ? 'primary' : 'green'} onClick={() => void confirm()} disabled={locked || !!takenBy}>
-          {takenBy ? 'Zauzet' : 'Izaberi!'}
+        <PixelButton size="lg" variant={isTaken ? 'primary' : 'green'} onClick={() => void confirm()} disabled={locked || isTaken}>
+          {isTaken ? 'Zauzet' : 'Izaberi!'}
         </PixelButton>
       </div>
     </main>

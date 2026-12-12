@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { characterById } from '@/characters/characters';
+import { characterById, teamName } from '@/characters/characters';
 import { Sprite } from '@/characters/Sprite';
 import { PixelButton, PixelPanel, SlimeTitle, Spinner } from '@/components/Pixel';
 import { admin, adminStart, type AdminCheckpoint, type AdminState } from '@/lib/api';
@@ -261,8 +261,8 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
                           <Sprite characterId={t.character_id} portrait className="adm-sprite" />
                         </td>
                         <td>
-                          <b>{t.name}</b>
-                          <small>{characterById(t.character_id).name}</small>
+                          <b>{teamName(t.character_id)}</b>
+                          <small>{characterById(t.character_id).tagline}</small>
                         </td>
                         <td className="adm-code">{t.code}</td>
                         <td>
@@ -295,10 +295,10 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
                             className="adm-del"
                             disabled={!!busy}
                             onClick={() =>
-                              window.confirm(`Obrisati tim „${t.name}”? Lik ${characterById(t.character_id).name} postaje slobodan.`) &&
-                              run('del', () => admin.deleteTeam(password, t.id), `Tim „${t.name}” je obrisan.`)
+                              window.confirm(`Obrisati tim ${teamName(t.character_id)}? Lik postaje slobodan za drugi tim.`) &&
+                              run('del', () => admin.deleteTeam(password, t.id), `Tim ${teamName(t.character_id)} je obrisan.`)
                             }
-                            aria-label={`Obriši ${t.name}`}
+                            aria-label={`Obriši ${teamName(t.character_id)}`}
                           >
                             ✕
                           </button>
@@ -342,7 +342,7 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
                 {scans.map((s, i) => (
                   <li key={i} className={s.result === 'ok' ? 'is-ok' : 'is-bad'}>
                     <span>{time(s.created_at)}</span>
-                    <b>{s.team_name}</b>
+                    <b>{teamName(s.character_id)}</b>
                     <span>{s.checkpoint_id ? `CP ${s.checkpoint_id}` : '–'}</span>
                     <em>{RESULT_LABEL[s.result] ?? s.result}</em>
                   </li>

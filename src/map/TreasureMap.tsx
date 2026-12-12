@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { artUrl, spriteUrl } from '@/characters/spriteUrl';
+import { teamName } from '@/characters/characters';
 import type { PublicTeam } from '@/lib/types';
 import { drawMap, MAP_H, MAP_W, NODES } from './mapArt';
 import './TreasureMap.scss';
@@ -137,7 +138,7 @@ export function TreasureMap({ teams, myTeamId, myProgress = 0 }: Props) {
             e.stopPropagation();
             setSelected(selected === team.id ? null : team.id);
           }}
-          aria-label={`${team.name}: ${team.progress} od 5`}
+          aria-label={`${teamName(team.character_id)}: ${team.progress} od 5`}
         >
           <img src={spriteUrl(team.character_id)} alt="" draggable={false} />
           {mine && <span className="tmap-team-you">VI</span>}
@@ -152,7 +153,7 @@ export function TreasureMap({ teams, myTeamId, myProgress = 0 }: Props) {
             top: pct(NODES[selectedTeam.progress].y - 30, MAP_H),
           }}
         >
-          <strong>{selectedTeam.name}</strong>
+          <strong>{teamName(selectedTeam.character_id)}</strong>
           <span>{selectedTeam.finished_at ? 'PRONASLI BLAGO!' : `${selectedTeam.progress}/5 checkpointa`}</span>
         </div>
       )}

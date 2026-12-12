@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { characterById } from '@/characters/characters';
+import { characterById, teamName } from '@/characters/characters';
 import { Sprite } from '@/characters/Sprite';
 import { PixelButton, PixelPanel, SlimeTitle, Spinner } from '@/components/Pixel';
 import { me as fetchMe, logout, requestRoute, scan } from '@/lib/api';
@@ -145,7 +145,7 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
           {team && <Sprite characterId={team.character_id} portrait />}
         </button>
         <div className="gm-head-info">
-          <strong className="gm-team-name">{team?.name ?? '...'}</strong>
+          <strong className="gm-team-name">{team ? teamName(team.character_id) : '...'}</strong>
           <span className="gm-pips" aria-label={`${progress} od ${TOTAL_CHECKPOINTS}`}>
             {Array.from({ length: TOTAL_CHECKPOINTS }, (_, i) => (
               <i key={i} className={i < progress ? 'on' : ''} />
@@ -293,8 +293,8 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
               <div className="gm-sheet-team">
                 {character && <Sprite characterId={character.id} className="gm-sheet-sprite" />}
                 <div>
-                  <strong>{team?.name}</strong>
-                  <span>{character?.name}</span>
+                  <strong>{character?.name}</strong>
+                  <span>{character?.tagline}</span>
                   <span className="gm-sheet-code">
                     Kod tima: <b>{session.code}</b>
                   </span>
@@ -344,7 +344,7 @@ function Leaderboard({ ranking, myTeamId }: { ranking: PublicTeam[]; myTeamId: s
           <li key={t.id} className={t.id === myTeamId ? 'is-me' : ''}>
             <Sprite characterId={t.character_id} portrait className="gm-board-sprite" />
             <span className="gm-board-name">
-              {t.name}
+              {teamName(t.character_id)}
               {t.id === myTeamId && <em> (vi)</em>}
             </span>
             <span className="gm-board-progress">

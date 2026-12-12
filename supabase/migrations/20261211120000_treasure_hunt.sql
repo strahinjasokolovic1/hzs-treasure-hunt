@@ -2,7 +2,8 @@
 --
 -- Javno (schema public, citanje za sve, realtime):
 --   th_game   - stanje igre (jedan red): lobby -> running -> finished
---   th_teams  - ime tima, izabrani lik, napredak (0..5). Ovo vide svi timovi na mapi.
+--   th_teams  - izabrani lik i napredak (0..5). Ovo vide svi timovi na mapi.
+--               Tim nema svoje ime: zove se kao lik koji je izabrao (imena likova su u aplikaciji).
 -- Privatno (schema th_private, nije izlozena preko API-ja):
 --   team_secrets   - pristupni kod (4 cifre) i redosled checkpointa (route) svakog tima
 --   sessions       - tokeni uredjaja (vise telefona moze da bude ulogovano u isti tim)
@@ -35,7 +36,6 @@ insert into public.th_game default values;
 
 create table public.th_teams (
   id uuid primary key default gen_random_uuid(),
-  name text not null check (char_length(name) between 2 and 24 and name = btrim(name)),
   character_id smallint not null check (character_id between 1 and 10),
   progress smallint not null default 0 check (progress between 0 and 5),
   created_at timestamptz not null default now(),
@@ -43,9 +43,8 @@ create table public.th_teams (
   updated_at timestamptz not null default now()
 );
 
--- Jedan lik = jedan tim. Ime tima je jedinstveno bez obzira na velika/mala slova.
+-- Jedan lik = jedan tim (i ime tima).
 create unique index th_teams_character_key on public.th_teams (character_id);
-create unique index th_teams_name_key on public.th_teams (lower(name));
 
 create table th_private.team_secrets (
   team_id uuid primary key references public.th_teams (id) on delete cascade,
@@ -254,7 +253,6 @@ set search_path = ''
 as $$
   select jsonb_build_object(
     'id', t.id,
-    'name', t.name,
     'character_id', t.character_id,
     'progress', t.progress,
     'finished_at', t.finished_at
@@ -285,22 +283,18 @@ $$;
 -- API za timove (anon)
 -- ---------------------------------------------------------------------------
 
-create or replace function public.th_signup(p_name text, p_character_id int)
+-- Prijava tima = izbor lika. Tim se zove kao lik.
+create or replace function public.th_signup(p_character_id int)
 returns jsonb
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_name text := regexp_replace(btrim(coalesce(p_name, '')), '\s+', ' ', 'g');
   v_team uuid;
   v_code text;
-  v_constraint text;
   v_status text;
 begin
-  if char_length(v_name) < 2 or char_length(v_name) > 24 then
-    raise exception 'invalid_name' using errcode = 'P0001';
-  end if;
   if p_character_id is null or p_character_id < 1 or p_character_id > 10 then
     raise exception 'invalid_character' using errcode = 'P0001';
   end if;
@@ -311,13 +305,9 @@ begin
   end if;
 
   begin
-    insert into public.th_teams (name, character_id) values (v_name, p_character_id) returning id into v_team;
+    insert into public.th_teams (character_id) values (p_character_id) returning id into v_team;
   exception when unique_violation then
-    get stacked diagnostics v_constraint = constraint_name;
-    if v_constraint = 'th_teams_character_key' then
-      raise exception 'character_taken' using errcode = 'P0001';
-    end if;
-    raise exception 'name_taken' using errcode = 'P0001';
+    raise exception 'character_taken' using errcode = 'P0001';
   end;
 
   for i in 1..200 loop
@@ -513,7 +503,6 @@ begin
     'teams', coalesce((
       select jsonb_agg(jsonb_build_object(
                'id', t.id,
-               'name', t.name,
                'character_id', t.character_id,
                'progress', t.progress,
                'created_at', t.created_at,
@@ -530,7 +519,7 @@ begin
         from th_private.checkpoints c), '[]'::jsonb),
     'scans', coalesce((
       select jsonb_agg(x order by x.created_at desc) from (
-        select s.created_at, s.result, s.checkpoint_id, t.name as team_name
+        select s.created_at, s.result, s.checkpoint_id, t.character_id
           from th_private.scans s join public.th_teams t on t.id = s.team_id
          order by s.created_at desc
          limit 60) x), '[]'::jsonb)
@@ -715,7 +704,7 @@ $$;
 revoke all on all functions in schema th_private from public, anon, authenticated;
 
 revoke execute on function
-  public.th_signup(text, int),
+  public.th_signup(int),
   public.th_login(text),
   public.th_me(text),
   public.th_logout(text),
@@ -734,7 +723,7 @@ revoke execute on function
 from public, anon, authenticated;
 
 grant execute on function
-  public.th_signup(text, int),
+  public.th_signup(int),
   public.th_login(text),
   public.th_me(text),
   public.th_logout(text),

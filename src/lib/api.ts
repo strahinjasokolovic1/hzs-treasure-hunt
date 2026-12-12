@@ -18,7 +18,7 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
 export async function fetchTeams(): Promise<PublicTeam[]> {
   const { data, error } = await supabase
     .from('th_teams')
-    .select('id, name, character_id, progress, created_at, finished_at')
+    .select('id, character_id, progress, created_at, finished_at')
     .order('created_at');
   if (error) throw toApiError(error);
   return data as PublicTeam[];
@@ -32,8 +32,8 @@ export async function fetchGame(): Promise<Game> {
 
 // ---------- Tim ----------
 
-export const signup = (name: string, characterId: number) =>
-  rpc<AuthResult>('th_signup', { p_name: name, p_character_id: characterId });
+/** Prijava tima = izbor lika (tim se zove kao lik). */
+export const signup = (characterId: number) => rpc<AuthResult>('th_signup', { p_character_id: characterId });
 
 export async function login(code: string): Promise<AuthResult> {
   const res = await rpc<AuthResult | { error: string }>('th_login', { p_code: code });
@@ -90,7 +90,7 @@ export type AdminState = {
   game: Game;
   teams: AdminTeam[];
   checkpoints: AdminCheckpoint[];
-  scans: { created_at: string; result: string; checkpoint_id: number | null; team_name: string }[];
+  scans: { created_at: string; result: string; checkpoint_id: number | null; character_id: number }[];
 };
 
 export const admin = {

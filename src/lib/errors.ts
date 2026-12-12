@@ -1,9 +1,7 @@
 // Kodovi gresaka iz baze (raise exception '...') i edge funkcije -> poruke za igrace.
 const MESSAGES: Record<string, string> = {
-  invalid_name: 'Ime tima mora imati od 2 do 24 znaka.',
-  name_taken: 'Tim sa tim imenom već postoji. Izaberite drugo ime.',
   invalid_character: 'Izaberite lika.',
-  character_taken: 'Neko je upravo izabrao tog lika! Izaberite drugog.',
+  character_taken: 'Drugi tim je upravo izabrao tog lika! Izaberite drugog.',
   game_finished: 'Igra je završena, prijave su zatvorene.',
   no_free_code: 'Nema slobodnih kodova. Javite se organizatorima.',
   invalid_code: 'Ne postoji tim sa tim kodom.',
