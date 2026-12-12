@@ -190,7 +190,6 @@ export function TreasureMap({ teams, myTeamId, myProgress = 0 }: Props) {
           aria-label={`${teamName(team.character_id)}: ${team.progress} od 5`}
         >
           <img src={spriteUrl(team.character_id)} alt="" draggable={false} />
-          {mine && <span className="tmap-team-you">VI</span>}
         </button>
       ))}
 
