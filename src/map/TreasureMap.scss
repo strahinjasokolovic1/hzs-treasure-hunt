@@ -215,6 +215,39 @@
       drop-shadow(0 -0.5cqw 0 $color-light-green)
       drop-shadow(0 0 1.6cqw rgba($color-green, 0.95))
       drop-shadow(0 0 3.2cqw rgba($color-green, 0.7));
+    animation:
+      tmap-bob 0.9s steps(2) infinite,
+      tmap-mine-glow 1.6s ease-in-out infinite;
+  }
+}
+
+// Sjaj oko svog lika lagano pulsira (obrub ostaje isti).
+@keyframes tmap-mine-glow {
+  0%,
+  100% {
+    filter:
+      drop-shadow(0.5cqw 0 0 $color-light-green)
+      drop-shadow(-0.5cqw 0 0 $color-light-green)
+      drop-shadow(0 0.5cqw 0 $color-light-green)
+      drop-shadow(0 -0.5cqw 0 $color-light-green)
+      drop-shadow(0 0 1cqw rgba($color-green, 0.7))
+      drop-shadow(0 0 2cqw rgba($color-green, 0.4));
+  }
+
+  50% {
+    filter:
+      drop-shadow(0.5cqw 0 0 $color-light-green)
+      drop-shadow(-0.5cqw 0 0 $color-light-green)
+      drop-shadow(0 0.5cqw 0 $color-light-green)
+      drop-shadow(0 -0.5cqw 0 $color-light-green)
+      drop-shadow(0 0 2cqw rgba($color-green, 1))
+      drop-shadow(0 0 4.4cqw rgba($color-green, 0.85));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tmap-team--mine img {
+    animation: none;
   }
 }
 
