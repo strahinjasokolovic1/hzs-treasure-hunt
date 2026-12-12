@@ -139,7 +139,8 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
     );
   }
 
-  const { game, teams, checkpoints, scans, photos } = state;
+  // photos/photo ne postoje dok se ne primeni migracija za foto-checkpoint.
+  const { game, teams, checkpoints, scans, photos = [] } = state;
 
   return (
     <main className="adm">
@@ -408,8 +409,8 @@ function CheckpointEditor({
 }) {
   const [name, setName] = useState(cp.name);
   const [hint, setHint] = useState(cp.hint);
-  const [photo, setPhoto] = useState(cp.photo);
-  const dirty = name !== cp.name || hint !== cp.hint || photo !== cp.photo;
+  const [photo, setPhoto] = useState(!!cp.photo);
+  const dirty = name !== cp.name || hint !== cp.hint || photo !== !!cp.photo;
 
   return (
     <form
