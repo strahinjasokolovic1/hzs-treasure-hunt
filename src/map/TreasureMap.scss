@@ -8,7 +8,12 @@
   overflow: hidden;
   container-type: inline-size;
   background: $color-dark-purple;
-  box-shadow: inset 0 0 0 3px $color-black;
+  // Zeleni okvir spolja (ne smanjuje mapu): crna linija uz mapu, zelena, pa crni obod.
+  box-shadow:
+    inset 0 0 0 3px $color-black,
+    0 0 0 4px $color-green,
+    0 0 0 6px $color-dark-green,
+    0 0 0 9px $color-black;
   user-select: none;
 }
 

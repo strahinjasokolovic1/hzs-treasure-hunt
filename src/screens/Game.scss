@@ -152,7 +152,7 @@
 .gm-map-loading {
   display: grid;
   place-items: center;
-  aspect-ratio: 180 / 240;
+  aspect-ratio: 180 / 294;
   background: rgba($color-black, 0.6);
 }
 
@@ -175,7 +175,7 @@
   .gm-map-wrap {
     position: sticky;
     top: 96px;
-    width: min(54%, calc((100dvh - 120px) * 0.75));
+    width: min(54%, calc((100dvh - 120px) * 180 / 294));
     flex-shrink: 0;
   }
 
