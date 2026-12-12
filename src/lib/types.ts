@@ -18,17 +18,14 @@ export type PublicTeam = {
   finished_at: string | null;
 };
 
-export type Hint = { step: number; text: string };
-
-/** Zadatak za fotku: tim je skenirao QR foto-checkpointa, checkpoint se zavrsava tek fotkom. */
-export type PhotoTask = { step: number; task: string };
+/** photo: foto-checkpoint (bez QR koda) - text je zadatak za fotku, korak se zavrsava fotkom. */
+export type Hint = { step: number; text: string; photo?: boolean };
 
 export type Me = {
   team: PublicTeam;
   code: string;
   has_route: boolean;
   hints: Hint[];
-  photo: PhotoTask | null;
 };
 
 export type AuthResult = {
@@ -39,11 +36,8 @@ export type AuthResult = {
 
 export type StepResult = { ok: true; step: number; finished: boolean; rank: number | null; team: PublicTeam; hints: Hint[] };
 
-export type ScanResult =
-  | (StepResult & { photo_required?: undefined })
-  | { ok: true; photo_required: true; step: number; task: string }
-  | { ok: false; error: string };
+export type ScanResult = StepResult | { ok: false; error: string };
 
-export type PhotoResult = StepResult | { ok: false; error: string };
+export type PhotoResult = ScanResult;
 
 export const TOTAL_CHECKPOINTS = 5;

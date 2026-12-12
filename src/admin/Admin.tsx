@@ -19,8 +19,8 @@ const RESULT_LABEL: Record<string, string> = {
   wrong_checkpoint: 'pogrešan redosled',
   already_scanned: 'već skeniran',
   unknown_code: 'nepoznat kod',
-  photo_pending: 'pronađen, čeka fotku',
   photo: 'fotka poslata',
+  photo_step: 'skenirao QR umesto fotke',
 };
 
 const time = (iso: string | null) =>
@@ -275,7 +275,7 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
                                   key={i}
                                   className={[
                                     i < t.progress ? 'done' : i === t.progress ? 'next' : '',
-                                    checkpoints.find((c) => c.id === cp)?.photo_task ? 'photo' : '',
+                                    checkpoints.find((c) => c.id === cp)?.photo ? 'photo' : '',
                                   ].join(' ')}
                                   title={checkpoints.find((c) => c.id === cp)?.name}
                                 >
@@ -291,10 +291,7 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
                           {t.finished_at ? (
                             <b className="adm-done">★ {time(t.finished_at)}</b>
                           ) : (
-                            <>
-                              {t.progress}/{TOTAL_CHECKPOINTS}
-                              {t.photo_pending && <small className="adm-pending">čeka fotku</small>}
-                            </>
+                            `${t.progress}/${TOTAL_CHECKPOINTS}`
                           )}
                         </td>
                         <td className="adm-muted">
@@ -330,8 +327,8 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
               posle svakog skeniranja hint za sledeći po svom redosledu.
             </p>
             <p className="adm-muted">
-              <b>Foto-checkpoint:</b> posle skeniranja QR koda tim mora da se slika kamerom iz aplikacije (sa HZS
-              okvirom); tek kad pošalje fotku dobija checkpoint i sledeći hint.
+              <b>Foto-checkpoint</b> nema QR kod: umesto hinta tim dobija zadatak za fotku (npr. novogodišnja
+              slika), slika se kamerom iz aplikacije (sa HZS okvirom) i slanjem fotke završava checkpoint.
             </p>
             <div className="adm-cps">
               {checkpoints.map((cp) => (
@@ -339,8 +336,8 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
                   key={cp.id}
                   cp={cp}
                   disabled={!!busy}
-                  onSave={(name, hint, photoTask) =>
-                    run('cp', () => admin.saveCheckpoint(password, cp.id, name, hint, photoTask), `Checkpoint ${cp.id} je sačuvan.`)
+                  onSave={(name, hint, photo) =>
+                    run('cp', () => admin.saveCheckpoint(password, cp.id, name, hint, photo), `Checkpoint ${cp.id} je sačuvan.`)
                   }
                   onRegenerate={() =>
                     window.confirm('Nova tajna znači da stari odštampani QR kod više ne važi. Nastaviti?') &&
@@ -358,7 +355,7 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
             ) : (
               <ul className="adm-log">
                 {scans.map((s, i) => (
-                  <li key={i} className={s.result === 'ok' || s.result === 'photo' ? 'is-ok' : s.result === 'photo_pending' ? 'is-wait' : 'is-bad'}>
+                  <li key={i} className={s.result === 'ok' || s.result === 'photo' ? 'is-ok' : 'is-bad'}>
                     <span>{time(s.created_at)}</span>
                     <b>{teamName(s.character_id)}</b>
                     <span>{s.checkpoint_id ? `CP ${s.checkpoint_id}` : '–'}</span>
@@ -406,58 +403,52 @@ function CheckpointEditor({
 }: {
   cp: AdminCheckpoint;
   disabled: boolean;
-  onSave: (name: string, hint: string, photoTask: string | null) => void;
+  onSave: (name: string, hint: string, photo: boolean) => void;
   onRegenerate: () => void;
 }) {
   const [name, setName] = useState(cp.name);
   const [hint, setHint] = useState(cp.hint);
-  const [photoOn, setPhotoOn] = useState(cp.photo_task !== null);
-  const [photoTask, setPhotoTask] = useState(cp.photo_task ?? '');
-  const savedTask = photoOn ? photoTask.trim() : null;
-  const dirty = name !== cp.name || hint !== cp.hint || savedTask !== cp.photo_task;
+  const [photo, setPhoto] = useState(cp.photo);
+  const dirty = name !== cp.name || hint !== cp.hint || photo !== cp.photo;
 
   return (
     <form
       className="adm-cp"
       onSubmit={(e) => {
         e.preventDefault();
-        onSave(name, hint, savedTask);
+        onSave(name, hint, photo);
       }}
     >
       <div className="adm-cp-head">
         <span className="adm-cp-num">{cp.id}</span>
         <input className="adm-input" value={name} onChange={(e) => setName(e.target.value)} aria-label={`Lokacija checkpointa ${cp.id}`} placeholder="Lokacija (vide samo organizatori)" />
       </div>
+      <label className="adm-cp-photo">
+        <input type="checkbox" checked={photo} onChange={(e) => setPhoto(e.target.checked)} />
+        Foto-checkpoint (bez QR koda, tim šalje fotku)
+      </label>
       <textarea
         className="adm-input"
         rows={3}
         value={hint}
         onChange={(e) => setHint(e.target.value)}
-        aria-label={`Hint za checkpoint ${cp.id}`}
-        placeholder="Hint koji vodi do ovog checkpointa"
+        aria-label={photo ? `Zadatak za fotku, checkpoint ${cp.id}` : `Hint za checkpoint ${cp.id}`}
+        placeholder={photo ? 'Šta tim treba da slika, npr. novogodišnja fotka ispred jelke' : 'Hint koji vodi do ovog checkpointa'}
       />
-      <label className="adm-cp-photo">
-        <input type="checkbox" checked={photoOn} onChange={(e) => setPhotoOn(e.target.checked)} />
-        Foto-checkpoint (obavezna fotka posle skeniranja)
-      </label>
-      {photoOn && (
-        <textarea
-          className="adm-input"
-          rows={2}
-          value={photoTask}
-          onChange={(e) => setPhotoTask(e.target.value)}
-          aria-label={`Zadatak za fotku na checkpointu ${cp.id}`}
-          placeholder="Šta tim treba da slika, npr. ceo tim ispred ulaza"
-        />
-      )}
       <div className="adm-cp-foot">
-        <span className="adm-muted">
-          QR: <code>{cp.qr_secret}</code>
-        </span>
-        <button type="button" className="adm-link" onClick={onRegenerate} disabled={disabled}>
-          Novi QR
-        </button>
-        <PixelButton type="submit" disabled={disabled || !dirty || !name.trim() || !hint.trim() || savedTask === ''}>
+        {photo ? (
+          <span className="adm-muted">Bez QR koda: fotka završava checkpoint</span>
+        ) : (
+          <>
+            <span className="adm-muted">
+              QR: <code>{cp.qr_secret}</code>
+            </span>
+            <button type="button" className="adm-link" onClick={onRegenerate} disabled={disabled}>
+              Novi QR
+            </button>
+          </>
+        )}
+        <PixelButton type="submit" disabled={disabled || !dirty || !name.trim() || !hint.trim()}>
           Sačuvaj
         </PixelButton>
       </div>

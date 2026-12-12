@@ -22,7 +22,8 @@ export default function QrPrint() {
       .then(async (s) =>
         setItems(
           await Promise.all(
-            s.checkpoints.map(async (cp) => ({
+            // Foto-checkpointi nemaju QR kod (zavrsavaju se fotkom iz aplikacije).
+            s.checkpoints.filter((cp) => !cp.photo).map(async (cp) => ({
               cp,
               svg: await QRCode.toString(qrPayload(cp.qr_secret), {
                 type: 'svg',

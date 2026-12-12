@@ -335,10 +335,6 @@
   .is-bad em {
     color: $color-red;
   }
-
-  .is-wait em {
-    color: $color-gold;
-  }
 }
 
 .adm-inline {
@@ -366,11 +362,6 @@
     background: $color-gold;
     box-shadow: 0 0 0 2px $color-black;
   }
-}
-
-.adm-pending {
-  display: block;
-  color: $color-gold;
 }
 
 .adm-cp-photo {

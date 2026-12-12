@@ -27,14 +27,13 @@ type ScanState =
   | { kind: 'manual'; error?: string }
   | { kind: 'success'; step: number; finished: boolean; hint?: Hint; photo?: boolean }
   | { kind: 'error'; message: string; decoded?: boolean }
-  // Foto-checkpoint: QR je tacan, checkpoint se zavrsava tek fotkom.
-  | { kind: 'photo-task'; step: number; task: string }
+  // Foto-checkpoint (bez QR koda): fotka iz kamere -> pregled -> slanje.
   | { kind: 'composing' }
   | { kind: 'photo-preview'; step: number; url: string; base64: string }
   | { kind: 'uploading'; url: string }
   | { kind: 'photo-error'; message: string };
 
-// Fotka iz galerije starija od ovoga se ne prihvata: slika se pravi na checkpointu.
+// Fotka iz galerije starija od ovoga se ne prihvata: slika se pravi tokom igre.
 const PHOTO_MAX_AGE_MS = 10 * 60 * 1000;
 
 export function Game({ session, teams, game, online, onLogout }: Props) {
@@ -48,7 +47,9 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
   const routeRequested = useRef(false);
 
   const liveMe = teams?.find((t) => t.id === session.teamId);
-  const progress = liveMe?.progress ?? me?.team.progress ?? 0;
+  // Veci od dva: odgovor na skeniranje/fotku stigne pre osvezavanja uzivo (realtime).
+  // Posle "Nove runde" se me ponovo ucita (menja se status igre), pa ostaje tacno.
+  const progress = Math.max(liveMe?.progress ?? 0, me?.team.progress ?? 0);
   const status = game?.status ?? 'lobby';
 
   const refreshMe = useCallback(async () => {
@@ -85,7 +86,8 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
   const currentHint = hints.find((h) => h.step === progress + 1);
   const previousHints = hints.filter((h) => h.step <= progress).reverse();
   const finished = progress >= TOTAL_CHECKPOINTS;
-  const photoTask = me?.photo ?? null;
+  // Sledeci korak je foto-checkpoint: umesto QR koda tim salje fotku.
+  const photoTask = currentHint?.photo ? currentHint : null;
 
   // Pregled fotke je blob URL (isti dok traje slanje); oslobadja se kad se pregled zatvori.
   const previewUrl = scanState.kind === 'photo-preview' || scanState.kind === 'uploading' ? scanState.url : null;
@@ -112,11 +114,7 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
     setScanState({ kind: 'checking' });
     try {
       const res = await scan(session.token, payload);
-      if (res.ok && res.photo_required) {
-        sfx.success();
-        setMe((m) => (m ? { ...m, photo: { step: res.step, task: res.task } } : m));
-        setScanState({ kind: 'photo-task', step: res.step, task: res.task });
-      } else if (res.ok) {
+      if (res.ok) {
         if (res.finished) sfx.fanfare();
         else sfx.success();
         setMe((m) => (m ? { ...m, team: res.team, hints: res.hints } : m));
@@ -192,7 +190,7 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
       if (res.ok) {
         if (res.finished) sfx.fanfare();
         else sfx.success();
-        setMe((m) => (m ? { ...m, team: res.team, hints: res.hints, photo: null } : m));
+        setMe((m) => (m ? { ...m, team: res.team, hints: res.hints } : m));
         setScanState({
           kind: 'success',
           step: res.step,
@@ -202,7 +200,7 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
         });
       } else {
         sfx.error();
-        if (res.error === 'no_photo_pending') void refreshMe();
+        if (res.error === 'not_photo_step') void refreshMe();
         setScanState({ kind: 'photo-error', message: messageFor(res.error) });
       }
     } catch (e) {
@@ -291,9 +289,9 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
           {status === 'running' && !finished && photoTask && (
             <>
               <PixelPanel tone="purple" className="gm-photo-task">
-                <span className="gm-photo-label">Checkpoint #{photoTask.step} pronađen!</span>
-                <p className="gm-photo-intro">Još samo obavezna fotka:</p>
-                <p className="gm-photo-text">{photoTask.task}</p>
+                <span className="gm-photo-label">Foto-zadatak #{photoTask.step}</span>
+                <p className="gm-photo-intro">Ovaj checkpoint nema QR kod. Slikajte se kamerom iz aplikacije:</p>
+                <p className="gm-photo-text">{photoTask.text}</p>
               </PixelPanel>
               <PixelButton size="lg" variant="green" className="gm-scan-btn" onClick={openPhotoCamera}>
                 <span className="gm-photo-icon" aria-hidden="true" />
@@ -342,7 +340,7 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
               <ol>
                 {previousHints.map((h) => (
                   <li key={h.step}>
-                    <b>#{h.step}</b> {h.text}
+                    <b>#{h.step}</b> {h.photo && <em className="gm-history-photo">fotka</em>} {h.text}
                   </li>
                 ))}
               </ol>
@@ -458,26 +456,6 @@ function ScanOverlay({
         </div>
       )}
 
-      {state.kind === 'photo-task' && (
-        <PixelPanel tone="purple" className="gm-overlay-box gm-photo-box">
-          <SlimeTitle as="h2" className="gm-photo-title">
-            Pronađen!
-          </SlimeTitle>
-          <p>
-            Checkpoint #{state.step} je foto-checkpoint. Da biste dobili sledeći hint, slikajte fotku:
-          </p>
-          <p className="gm-success-hint">{state.task}</p>
-          <div className="gm-overlay-actions">
-            <PixelButton variant="green" onClick={onPhoto}>
-              Slikaj fotku
-            </PixelButton>
-            <PixelButton variant="ghost" onClick={onClose}>
-              Kasnije
-            </PixelButton>
-          </div>
-        </PixelPanel>
-      )}
-
       {state.kind === 'composing' && (
         <div className="gm-overlay-box">
           <Spinner label="Pripremam fotku..." />
@@ -531,7 +509,10 @@ function ScanOverlay({
             </p>
           ) : (
             <>
-              <p>{state.photo ? 'Fotka je sačuvana! Novi hint je otključan:' : 'Bravo! Novi hint je otključan:'}</p>
+              <p>
+                {state.photo ? 'Fotka je sačuvana! ' : 'Bravo! '}
+                {state.hint?.photo ? 'Sledeći zadatak je fotka:' : 'Novi hint je otključan:'}
+              </p>
               {state.hint && <p className="gm-success-hint">{state.hint.text}</p>}
             </>
           )}

@@ -585,9 +585,11 @@
     linear-gradient($color-dark-purple, $color-dark-purple) 0 5px / 28px 17px no-repeat;
 }
 
-.gm-photo-title {
-  font-size: 48px;
-  color: $color-gold;
+.gm-history-photo {
+  padding: 0 4px;
+  font-style: normal;
+  color: $color-dark-purple;
+  background: $color-gold;
 }
 
 .gm-photo-preview {

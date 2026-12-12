@@ -48,7 +48,7 @@ export const logout = (token: string) => rpc<void>('th_logout', { p_token: token
 export const scan = (token: string, payload: string) =>
   rpc<ScanResult>('th_scan', { p_token: token, p_payload: payload });
 
-/** Fotka sa foto-checkpointa (JPEG kao base64); cuva se u bazi. */
+/** Fotka za foto-checkpoint (JPEG kao base64); cuva se u bazi i zavrsava korak. */
 export const submitPhoto = (token: string, base64: string) =>
   rpc<PhotoResult>('th_submit_photo', { p_token: token, p_image: base64 });
 
@@ -86,11 +86,9 @@ export type AdminTeam = PublicTeam & {
   route: number[] | null;
   last_seen_at: string | null;
   devices: number;
-  /** Tim je skenirao QR foto-checkpointa i jos nije poslao fotku. */
-  photo_pending: boolean;
 };
 
-export type AdminCheckpoint = { id: number; name: string; hint: string; qr_secret: string; photo_task: string | null };
+export type AdminCheckpoint = { id: number; name: string; hint: string; qr_secret: string; photo: boolean };
 
 export type AdminPhoto = { id: number; character_id: number; checkpoint_id: number; created_at: string; size: number };
 
@@ -105,8 +103,8 @@ export type AdminState = {
 export const admin = {
   check: (pw: string) => rpc<boolean>('th_admin_check', { p_password: pw }),
   state: (pw: string) => rpc<AdminState>('th_admin_state', { p_password: pw }),
-  saveCheckpoint: (pw: string, id: number, name: string, hint: string, photoTask: string | null) =>
-    rpc<void>('th_admin_save_checkpoint', { p_password: pw, p_id: id, p_name: name, p_hint: hint, p_photo_task: photoTask }),
+  saveCheckpoint: (pw: string, id: number, name: string, hint: string, photo: boolean) =>
+    rpc<void>('th_admin_save_checkpoint', { p_password: pw, p_id: id, p_name: name, p_hint: hint, p_photo: photo }),
   photo: (pw: string, id: number) => rpc<{ id: number; mime: string; data: string }>('th_admin_photo', { p_password: pw, p_id: id }),
   deletePhoto: (pw: string, id: number) => rpc<void>('th_admin_delete_photo', { p_password: pw, p_id: id }),
   regenerateSecret: (pw: string, id: number) => rpc<string>('th_admin_regenerate_secret', { p_password: pw, p_id: id }),
