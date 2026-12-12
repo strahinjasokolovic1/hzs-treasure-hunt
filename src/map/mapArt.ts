@@ -165,23 +165,66 @@ function drawHills(px: Px) {
   }
 }
 
-function drawPath(px: Px, path: { x: number; y: number }[]) {
-  // Debela isprekidana staza: crtice 7 px, razmak 5 px, sa crnim obodom i senkom.
-  const marks: { x: number; y: number }[] = [];
+/** Tacke duz staze na svakih `spacing` px (po duzini puta), sa smerom (tangentom). */
+export function pathSamples(spacing: number): { x: number; y: number; tx: number; ty: number; s: number }[] {
+  const path = pathPoints();
+  const out: { x: number; y: number; tx: number; ty: number; s: number }[] = [];
   let dist = 0;
-  let last = path[0];
-  for (const p of path) {
-    dist += Math.hypot(p.x - last.x, p.y - last.y);
-    last = p;
-    if (dist % 12 < 7) marks.push({ x: Math.round(p.x), y: Math.round(p.y) });
+  let next = 0;
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1];
+    const b = path[i];
+    const d = Math.hypot(b.x - a.x, b.y - a.y);
+    if (d === 0) continue;
+    while (next <= dist + d) {
+      const t = (next - dist) / d;
+      out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, tx: (b.x - a.x) / d, ty: (b.y - a.y) / d, s: next });
+      next += spacing;
+    }
+    dist += d;
   }
-  // senka i obod
-  for (const m of marks) {
-    for (let dy = -2; dy <= 3; dy++) for (let dx = -2; dx <= 2; dx++) px(m.x + dx, m.y + dy, C.black);
+  return out;
+}
+
+function disc(px: Px, cx: number, cy: number, r: number, color: string, squash = 1) {
+  const R = Math.ceil(r) + 1;
+  for (let y = -R; y <= R; y++) {
+    for (let x = -R; x <= R; x++) {
+      const dx = x + 0.5 - (cx - Math.floor(cx));
+      const dy = (y + 0.5 - (cy - Math.floor(cy))) / squash;
+      if (dx * dx + dy * dy <= r * r) px(Math.floor(cx) + x, Math.floor(cy) + y, color);
+    }
   }
-  for (const m of marks) {
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) px(m.x + dx, m.y + dy, dy === 1 ? C.darkGreen : C.green);
-    px(m.x, m.y - 1, C.lightGreen);
+}
+
+function drawSlimeRoad(px: Px) {
+  // Neprekidan put od sluzi: crni obod sa senkom, tamnozelene ivice, zeleno telo i svetli
+  // odsjaj na gornjoj strani. Sirina malo talasa duz puta, a ponegde je put deblji (grudva).
+  const pts = pathSamples(0.5);
+  const radius = (s: number) => 3.1 + smoothNoise1d(s, 14, 61) * 1.3 + (smoothNoise1d(s, 5, 62) > 0.82 ? 0.9 : 0);
+  // bare ispod checkpointa (grob stoji u bari sluzi)
+  const pools = NODES.map((n) => ({ x: n.x, y: n.y + 1, r: 11 }));
+  for (const p of pools) disc(px, p.x, p.y + 1.5, p.r + 1.2, C.black, 0.45);
+  for (const p of pts) disc(px, p.x, p.y + 1.4, radius(p.s) + 1, C.black);
+  for (const p of pools) disc(px, p.x, p.y, p.r, C.darkGreen, 0.42);
+  for (const p of pts) disc(px, p.x, p.y, radius(p.s), C.darkGreen);
+  for (const p of pools) disc(px, p.x, p.y - 0.6, p.r - 1.6, C.green, 0.36);
+  for (const p of pts) disc(px, p.x, p.y - 0.6, radius(p.s) - 1.1, C.green);
+  // odsjaj: kratke svetle crtice na gornjoj ivici puta
+  for (const p of pts) {
+    if (smoothNoise1d(p.s, 7, 63) < 0.45) continue;
+    const r = radius(p.s) - 1.9;
+    // normala ka gore (na ekranu)
+    let nx = -p.ty;
+    let ny = p.tx;
+    if (ny > 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    px(Math.round(p.x + nx * r), Math.round(p.y - 0.6 + ny * r), C.lightGreen);
+  }
+  for (const p of pools) {
+    for (let x = -5; x <= 1; x++) px(p.x + x, Math.round(p.y - 3), C.lightGreen);
   }
 }
 
@@ -195,9 +238,8 @@ export function drawMap(canvas: HTMLCanvasElement) {
     g.fillStyle = color;
     g.fillRect(x, y, 1, 1);
   };
-  const path = pathPoints();
   drawSky(px);
   drawBuilding(px);
   drawHills(px);
-  drawPath(px, path);
+  drawSlimeRoad(px);
 }

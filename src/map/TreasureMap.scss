@@ -19,6 +19,63 @@
   image-rendering: pixelated;
 }
 
+// ---------- Put od sluzi: mehurici ----------
+
+.tmap-bubbles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+// Mehur: svetli obod, providna sredina sa odsjajem; raste u koracima pa pukne.
+.tmap-bubble {
+  position: absolute;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) scale(0);
+  background: rgba($color-green, 0.55);
+  box-shadow:
+    inset 0 0 0 0.56cqw $color-dark-green,
+    inset 0 0 0 1.12cqw $color-light-green;
+  border-radius: 50%;
+  animation: tmap-bubble var(--bubble-duration) steps(1) var(--bubble-delay) infinite;
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: 22%;
+    top: 22%;
+    width: 1.12cqw;
+    height: 1.12cqw;
+    background: $color-white;
+  }
+}
+
+@keyframes tmap-bubble {
+  0%,
+  38% {
+    transform: translate(-50%, -50%) scale(0);
+  }
+  40% {
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  54% {
+    transform: translate(-50%, -50%) scale(0.7);
+  }
+  70% {
+    transform: translate(-50%, -60%) scale(1);
+  }
+  84% {
+    // pukne: kratko se rasprsne pa nestane
+    transform: translate(-50%, -60%) scale(1.35);
+    background: transparent;
+    box-shadow: inset 0 0 0 0.3cqw rgba($color-light-green, 0.7);
+  }
+  88%,
+  100% {
+    transform: translate(-50%, -50%) scale(0);
+  }
+}
+
 // ---------- Checkpointi ----------
 
 .tmap-node {

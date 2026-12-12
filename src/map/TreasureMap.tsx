@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { spriteUrl } from '@/characters/spriteUrl';
 import { teamName } from '@/characters/characters';
 import type { PublicTeam } from '@/lib/types';
-import { drawMap, MAP_H, MAP_W, NODES } from './mapArt';
+import { drawMap, MAP_H, MAP_W, NODES, pathSamples } from './mapArt';
 import grob1 from '@/assets/checkpoints/grob1.png';
 import grob1Lit from '@/assets/checkpoints/grob1-aktivan.png';
 import grob2 from '@/assets/checkpoints/grob2.png';
@@ -65,6 +65,28 @@ function crowdSlots(node: number, count: number): [number, number][] {
   return out;
 }
 
+// Mehurici koji ključaju na putu od sluzi: rastu, pa puknu, svaki svojim ritmom.
+// Nema ih kod samih checkpointa (tamo su grobovi i likovi).
+const BUBBLES = (() => {
+  const rand = (i: number, k: number) => {
+    const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const free = pathSamples(1).filter((p) => NODES.every((n) => Math.hypot(n.x - p.x, n.y - p.y) > 16));
+  const count = 22;
+  return Array.from({ length: count }, (_, i) => {
+    const p = free[Math.floor(((i + rand(i, 1) * 0.8) / count) * free.length)];
+    const off = (rand(i, 2) - 0.5) * 3; // malo levo/desno od sredine puta
+    return {
+      x: p.x - p.ty * off,
+      y: p.y + p.tx * off - 0.5,
+      size: rand(i, 3) > 0.7 ? 7 : rand(i, 3) > 0.35 ? 6 : 5,
+      duration: 1.6 + rand(i, 4) * 2.2,
+      delay: -rand(i, 5) * 4,
+    };
+  });
+})();
+
 type Props = {
   teams: PublicTeam[];
   myTeamId?: string;
@@ -113,6 +135,24 @@ export function TreasureMap({ teams, myTeamId, myProgress = 0 }: Props) {
   return (
     <div className="tmap" onClick={() => setSelected(null)}>
       <canvas ref={canvasRef} className="tmap-canvas" aria-hidden="true" />
+
+      <div className="tmap-bubbles" aria-hidden="true">
+        {BUBBLES.map((b, i) => (
+          <span
+            key={i}
+            className="tmap-bubble"
+            style={
+              {
+                left: pct(b.x, MAP_W),
+                top: pct(b.y, MAP_H),
+                width: `${(b.size / MAP_W) * 100}cqw`,
+                '--bubble-duration': `${b.duration}s`,
+                '--bubble-delay': `${b.delay}s`,
+              } as CSSProperties
+            }
+          />
+        ))}
+      </div>
 
       {NODES.map((n, i) => {
         const reached = i > 0 && i <= myProgress;
