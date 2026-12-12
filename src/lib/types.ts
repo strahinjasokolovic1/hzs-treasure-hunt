@@ -13,6 +13,8 @@ export type PublicTeam = {
   character_id: number;
   progress: number;
   created_at?: string;
+  /** Kad se napredak tima poslednji put promenio (= kad je stigao na trenutni checkpoint). */
+  updated_at?: string;
   finished_at: string | null;
 };
 

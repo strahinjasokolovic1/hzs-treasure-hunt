@@ -18,7 +18,7 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
 export async function fetchTeams(): Promise<PublicTeam[]> {
   const { data, error } = await supabase
     .from('th_teams')
-    .select('id, character_id, progress, created_at, finished_at')
+    .select('id, character_id, progress, created_at, updated_at, finished_at')
     .order('created_at');
   if (error) throw toApiError(error);
   return data as PublicTeam[];

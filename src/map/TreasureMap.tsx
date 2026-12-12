@@ -24,36 +24,46 @@ const GRAVES = [
   { idle: grob4, lit: grob4Lit },
 ];
 
-// Mesta za timove oko checkpointa (u pikselima mape, odnos prema cvoru; y = gde su stopala).
-// Likovi stoje pored groba, prema sredini mape (za grob desno se mesta preslikaju ulevo),
-// nikad preko broja. Prvo mesto je uvek za vas tim.
-const SLOTS_AROUND: [number, number][] = [
-  [31, 3],
-  [55, 3],
-  [79, 3],
-  [43, -15],
-  [67, -15],
-  [-30, 20],
-  [8, 24],
-  [32, 26],
-  [56, 26],
-  [80, 26],
-  [91, -15],
-];
-// Start: tabla START je ispod tacke, timovi stoje u dva reda iznad nje.
-const SLOTS_START: [number, number][] = [
-  [0, 1],
-  [-25, 1],
-  [25, 1],
-  [-50, 1],
-  [50, 1],
-  [-12, -15],
-  [12, -15],
-  [-37, -15],
-  [37, -15],
-  [-62, -15],
-  [62, -15],
-];
+// Raspored likova (u pikselima mape; y = gde su stopala). Lik je sirok oko 20 px mape,
+// a susedni se preklapaju za ~15%, pa na checkpointu nastaje guzva.
+const STEP = 17;
+const CROWD_STEP = 14; // u guzvi su likovi gusce
+const CROWD_ROW = 3; // najvise likova u jednom redu guzve
+const MARGIN = 11;
+
+/** Start: svi timovi u jednom vodoravnom redu iznad table START, centrirano. */
+function startSlots(count: number): [number, number][] {
+  const step = count > 1 ? Math.min(STEP, (MAP_W - 2 * MARGIN) / (count - 1)) : 0;
+  const x0 = NODES[0].x - (step * (count - 1)) / 2;
+  return Array.from({ length: count }, (_, i) => [x0 + i * step, NODES[0].y + 1]);
+}
+
+/** Checkpoint: guzva pored groba, prema sredini mape. Prvi red stoji uz grob i puni se prvi
+ *  (prvi koji su stigli su najblize grobu), drugi red je malo iza i pomeren za pola koraka,
+ *  treci je ispred. */
+function crowdSlots(node: number, count: number): [number, number][] {
+  const n = NODES[node];
+  const dir = node < NODES.length - 1 && n.x > MAP_W / 2 ? -1 : 1;
+  const first = n.x + dir * (node === NODES.length - 1 ? 32 : 28); // prvi lik, pored groba/kovcega
+  const room = dir > 0 ? MAP_W - MARGIN - first : first - MARGIN;
+  const rows = [
+    { dy: 3, shift: 0 },
+    { dy: -8, shift: CROWD_STEP / 2 },
+    { dy: 13, shift: CROWD_STEP / 2 },
+    { dy: -19, shift: 0 },
+  ];
+  const out: [number, number][] = [];
+  for (let r = 0; out.length < count; r++) {
+    const row = rows[r % rows.length];
+    const fit = Math.floor((room - row.shift) / CROWD_STEP) + 1;
+    const cap = Math.max(1, Math.min(CROWD_ROW, fit));
+    for (let k = 0; k < cap && out.length < count; k++) {
+      const x = first + dir * (row.shift + k * CROWD_STEP + Math.floor(r / rows.length) * 3 * CROWD_STEP);
+      out.push([Math.min(MAP_W - MARGIN, Math.max(MARGIN, x)), n.y + row.dy]);
+    }
+  }
+  return out;
+}
 
 type Props = {
   teams: PublicTeam[];
@@ -82,23 +92,17 @@ export function TreasureMap({ teams, myTeamId, myProgress = 0 }: Props) {
     }
     const out: { team: PublicTeam; x: number; y: number; mine: boolean }[] = [];
     for (const [node, list] of byNode) {
-      // moj tim napred; ostali po tome ko je prvi stigao (zavrsio) pa ko se prvi prijavio
+      // vas tim prvi; ostali po tome ko je prvi stigao na ovaj checkpoint
+      const arrived = (t: PublicTeam) => t.finished_at ?? t.updated_at ?? t.created_at ?? '';
       list.sort((a, b) => {
         if (a.id === myTeamId) return -1;
         if (b.id === myTeamId) return 1;
-        return (a.finished_at ?? a.created_at ?? '').localeCompare(b.finished_at ?? b.created_at ?? '');
+        return arrived(a).localeCompare(arrived(b));
       });
+      const slots = node === 0 ? startSlots(list.length) : crowdSlots(node, list.length);
       list.forEach((team, i) => {
-        const slots = node === 0 ? SLOTS_START : SLOTS_AROUND;
-        const [sx, dy] = slots[i % slots.length];
-        const dx = node > 0 && NODES[node].x > MAP_W / 2 ? -sx : sx;
-        const ring = Math.floor(i / slots.length);
-        out.push({
-          team,
-          x: Math.min(MAP_W - 12, Math.max(12, NODES[node].x + dx + ring * 4)),
-          y: NODES[node].y + dy - ring * 4,
-          mine: team.id === myTeamId,
-        });
+        const [x, y] = slots[i];
+        out.push({ team, x, y, mine: team.id === myTeamId });
       });
     }
     return out;
@@ -138,7 +142,7 @@ export function TreasureMap({ teams, myTeamId, myProgress = 0 }: Props) {
           key={team.id}
           type="button"
           className={`tmap-team ${mine ? 'tmap-team--mine' : ''} ${team.finished_at ? 'tmap-team--done' : ''}`}
-          style={{ left: pct(x, MAP_W), top: pct(y, MAP_H), zIndex: Math.round(y) + (mine ? 300 : 0) }}
+          style={{ left: pct(x, MAP_W), top: pct(y, MAP_H), zIndex: Math.round(y) * 2 + (mine ? 1000 : 0) }}
           onClick={(e) => {
             e.stopPropagation();
             setSelected(selected === team.id ? null : team.id);
