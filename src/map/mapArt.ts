@@ -1,19 +1,19 @@
-// Mapa treasure hunta: pixel art 180 x 316, crta se jednom na platnu (kao igrica na sajtu HZS 2026).
+// Mapa treasure hunta: pixel art 180 x 294, crta se jednom na platnu (kao igrica na sajtu HZS 2026).
 // Sablasno groblje po uzoru na footer sajta (crno-sivo, magla, siluete grobova), radioaktivna
 // bureta i krugovi, i put od sluzi kroz 5 checkpointa. Grobovi, kovceg i likovi su
 // slike preko platna (TreasureMap.tsx), pa su krupni i ostri.
 
 export const MAP_W = 180;
-export const MAP_H = 316;
+export const MAP_H = 294;
 
 /** Polozaji na mapi (u pikselima mape): 0 = start, 1..5 = checkpoint po redu napretka. */
 export const NODES: { x: number; y: number }[] = [
-  { x: 90, y: 298 },
-  { x: 46, y: 259 },
-  { x: 134, y: 217 },
-  { x: 46, y: 175 },
-  { x: 134, y: 133 },
-  { x: 90, y: 92 },
+  { x: 90, y: 276 },
+  { x: 46, y: 237 },
+  { x: 134, y: 195 },
+  { x: 46, y: 153 },
+  { x: 134, y: 111 },
+  { x: 90, y: 70 },
 ];
 
 const C = {
@@ -85,7 +85,7 @@ type Px = (x: number, y: number, color: string) => void;
 // Sablasna noc po uzoru na footer sajta HZS 2026: crno-sivo nebo, talasaste sive magle,
 // crna brda sa siluetama grobova i krsta, a dole crna zemlja kroz koju se vuku pramenovi magle.
 const FOG = (a: number) => `rgba(106, 113, 124, ${a})`;
-const RIDGE_Y = 98;
+const RIDGE_Y = 76;
 
 const ridge = (x: number) => Math.round(RIDGE_Y + (smoothNoise1d(x, 34, 5) - 0.5) * 12 + (smoothNoise1d(x, 11, 6) - 0.5) * 3);
 
@@ -111,11 +111,11 @@ function drawSky(px: Px) {
   }
   // retke, blede zvezde
   for (let i = 0; i < 14; i++) {
-    px(Math.floor(hash(i, 1, 7) * MAP_W), Math.floor(4 + hash(i, 2, 7) * 44), hash(i, 3, 7) > 0.6 ? C.gray : C.darkGray);
+    px(Math.floor(hash(i, 1, 7) * MAP_W), Math.floor(3 + hash(i, 2, 7) * 30), hash(i, 3, 7) > 0.6 ? C.gray : C.darkGray);
   }
   // bled mesec sa sivim oreolom
   const mx = 140;
-  const my = 46;
+  const my = 24;
   for (let y = -22; y <= 22; y++) {
     for (let x = -22; x <= 22; x++) {
       const d = Math.sqrt(x * x + y * y);
@@ -128,9 +128,9 @@ function drawSky(px: Px) {
     for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (x * x + y * y <= r * r) px(mx + cx + x, my + cy + y, '#B4BBC6');
   }
   // magle iza groblja (svetlije, kao na footeru)
-  fogBand(px, 62, 10, 5, 40, 21, 0.16);
-  fogBand(px, 74, 9, 5, 32, 22, 0.22);
-  fogBand(px, 84, 9, 4, 26, 23, 0.3);
+  fogBand(px, 40, 10, 5, 40, 21, 0.16);
+  fogBand(px, 52, 9, 5, 32, 22, 0.22);
+  fogBand(px, 62, 9, 4, 26, 23, 0.3);
 }
 
 const TOMB = ['..kkkk..', '.kkkkkk.', 'kkkkkkkk', 'kkkkkkkk', 'kkkkkkkk', 'kkkkkkkk', 'kkkkkkkk', 'kkkkkkkk', 'kkkkkkkk'];
@@ -171,10 +171,10 @@ function drawGraveyardHorizon(px: Px) {
 
 function drawGroundFog(px: Px) {
   // pramenovi magle preko crne zemlje
-  fogBand(px, 128, 7, 4, 30, 31, 0.1);
-  fogBand(px, 192, 8, 5, 36, 32, 0.09);
-  fogBand(px, 240, 7, 4, 28, 33, 0.1);
-  fogBand(px, 286, 9, 4, 34, 34, 0.12);
+  fogBand(px, 106, 7, 4, 30, 31, 0.1);
+  fogBand(px, 170, 8, 5, 36, 32, 0.09);
+  fogBand(px, 218, 7, 4, 28, 33, 0.1);
+  fogBand(px, 264, 9, 4, 34, 34, 0.12);
 }
 
 // Znak radijacije 7 x 7: tri lopatice i tacka u sredini.
@@ -232,10 +232,10 @@ function drawToxicRing(px: Px, cx: number, cy: number, r: number) {
 }
 
 function drawProps(px: Px) {
-  drawToxicRing(px, 22, 130, 13);
-  drawToxicRing(px, 163, 163, 11);
-  drawBarrel(px, 6, 196);
-  drawBarrel(px, 156, 236);
+  drawToxicRing(px, 22, 108, 13);
+  drawToxicRing(px, 163, 141, 11);
+  drawBarrel(px, 6, 174);
+  drawBarrel(px, 156, 214);
 }
 
 /** Tacke duz staze na svakih `spacing` px (po duzini puta), sa smerom (tangentom). */

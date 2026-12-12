@@ -1,10 +1,10 @@
-// Mapa je platno 180 x 316 piksela; sve na njoj se postavlja u procentima, pa se skalira zajedno.
+// Mapa je platno 180 x 294 piksela; sve na njoj se postavlja u procentima, pa se skalira zajedno.
 .tmap {
   position: relative;
   // Svoj sloj: z-index likova ne sme da izadje iznad zaglavlja i prozora preko mape.
   isolation: isolate;
   width: 100%;
-  aspect-ratio: 180 / 316;
+  aspect-ratio: 180 / 294;
   overflow: hidden;
   container-type: inline-size;
   background: $color-dark-purple;
