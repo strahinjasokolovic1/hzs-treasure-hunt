@@ -9,7 +9,7 @@
   max-width: 560px;
   min-height: 100dvh;
   margin-inline: auto;
-  padding: max(40px, calc(env(safe-area-inset-top) + 24px)) 14px max(16px, env(safe-area-inset-bottom));
+  padding: max(16px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom));
 }
 
 // ---------- Scena ----------
@@ -269,10 +269,10 @@
 
 .cs-cell-sprite {
   position: absolute;
-  // Centrirano bez transform-a: animacija cs-idle menja transform na izabranom polju.
-  left: 4%;
-  bottom: -4%;
-  width: 92%;
+  // Centrirano bez transform-a (auto margine): animacija cs-idle menja transform na izabranom polju.
+  inset: 0 8%;
+  width: 84%;
+  margin: auto;
 }
 
 .cs-cell.is-cursor {
@@ -293,18 +293,6 @@
       inset 0 0 0 3px $color-black,
       inset 0 0 0 6px $color-gold;
   }
-}
-
-.cs-cell-p1 {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  z-index: 2;
-  padding: 0 4px 1px;
-  font-size: 16px;
-  line-height: 1;
-  color: $color-white;
-  background: $color-red;
 }
 
 .cs-cell.is-taken .cs-cell-sprite {

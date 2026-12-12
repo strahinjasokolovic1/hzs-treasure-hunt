@@ -61,7 +61,23 @@ function makeDrips(w: number): Drip[] {
   return drips;
 }
 
-function draw(canvas: HTMLCanvasElement, w: number, h: number, drips: Drip[]) {
+/** Noc: tamno gore, ljubicasta izmaglica pri dnu, prelazi u ditheringu. */
+function paintNight(w: number, h: number, px: (x: number, y: number, color: string) => void) {
+  for (let y = 0; y < h; y++) {
+    const t = y / h;
+    for (let x = 0; x < w; x++) {
+      const d = dither(x, y);
+      let c = C.night;
+      if (t > 0.35) c = d < (t - 0.35) * 2.2 ? C.deepPurple : C.night;
+      if (t > 0.62) c = d < (t - 0.62) * 2.4 ? C.darkPurple : C.deepPurple;
+      if (t > 0.86) c = d < (t - 0.86) * 3.2 ? C.purple : C.darkPurple;
+      px(x, y, c);
+    }
+  }
+}
+
+/** Crta noc (part = 'night') ili samo sluz sa kapima na providnoj podlozi (part = 'slime'). */
+function draw(canvas: HTMLCanvasElement, w: number, h: number, drips: Drip[], part: 'night' | 'slime') {
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d');
@@ -80,17 +96,10 @@ function draw(canvas: HTMLCanvasElement, w: number, h: number, drips: Drip[]) {
     img.data[i + 3] = 255;
   };
 
-  // Noc: tamno gore, ljubicasta izmaglica pri dnu, prelazi u ditheringu.
-  for (let y = 0; y < h; y++) {
-    const t = y / h;
-    for (let x = 0; x < w; x++) {
-      const d = dither(x, y);
-      let c = C.night;
-      if (t > 0.35) c = d < (t - 0.35) * 2.2 ? C.deepPurple : C.night;
-      if (t > 0.62) c = d < (t - 0.62) * 2.4 ? C.darkPurple : C.deepPurple;
-      if (t > 0.86) c = d < (t - 0.86) * 3.2 ? C.purple : C.darkPurple;
-      px(x, y, c);
-    }
+  if (part === 'night') {
+    paintNight(w, h, px);
+    ctx.putImageData(img, 0, 0);
+    return;
   }
 
   // Sluz pri vrhu: talasasta ivica, senka ispod, odsjaj gore.
@@ -129,14 +138,18 @@ function draw(canvas: HTMLCanvasElement, w: number, h: number, drips: Drip[]) {
 
 export function Backdrop() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const slimeRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const render = () => {
       const canvas = canvasRef.current;
-      if (!canvas) return;
+      const slime = slimeRef.current;
+      if (!canvas || !slime) return;
       const w = Math.ceil(window.innerWidth / PX);
       const h = Math.ceil(window.innerHeight / PX);
-      draw(canvas, w, h, makeDrips(w));
+      const drips = makeDrips(w);
+      draw(canvas, w, h, drips, 'night');
+      draw(slime, w, h, drips, 'slime');
     };
     render();
     let raf = 0;
@@ -154,6 +167,7 @@ export function Backdrop() {
   return (
     <div className="backdrop" aria-hidden="true">
       <canvas ref={canvasRef} className="backdrop-canvas" />
+      <canvas ref={slimeRef} className="backdrop-canvas backdrop-slime" />
     </div>
   );
 }

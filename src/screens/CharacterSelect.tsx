@@ -17,7 +17,7 @@ const COLS = 5;
 
 /**
  * Izbor lika kao u fighting igrama: veliki lik na sceni, mreza portreta ispod,
- * kursor "P1" se pomera strelicama ili dodirom. Zauzeti likovi su sivi i ne mogu da se izaberu.
+ * kursor se pomera strelicama ili dodirom. Zauzeti likovi su sivi i ne mogu da se izaberu.
  * Izabrani lik je i ime tima.
  */
 export function CharacterSelect({ taken, onBack, onConfirm }: Props) {
@@ -62,6 +62,12 @@ export function CharacterSelect({ taken, onBack, onConfirm }: Props) {
       setLocked(false);
     }
   }, [current, locked, onConfirm, isTaken]);
+
+  // Na ovom ekranu nema sluzi pri vrhu pozadine.
+  useEffect(() => {
+    document.body.classList.add('no-slime');
+    return () => document.body.classList.remove('no-slime');
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -132,7 +138,6 @@ export function CharacterSelect({ taken, onBack, onConfirm }: Props) {
               onClick={() => (i === cursor ? void confirm() : move(i))}
             >
               <Sprite characterId={c.id} portrait className="cs-cell-sprite" />
-              {i === cursor && <span className="cs-cell-p1">P1</span>}
               {cellTaken && <span className="cs-cell-x" aria-hidden="true" />}
             </button>
           );
