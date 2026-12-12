@@ -332,69 +332,6 @@
   }
 }
 
-// ---------- Tabela timova ----------
-
-.gm-board {
-  padding: 14px 16px;
-
-  h3 {
-    margin: 0 0 8px;
-    font-size: 26px;
-    font-weight: 400;
-    text-transform: uppercase;
-    color: $color-green;
-  }
-
-  ol {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: rank;
-  }
-
-  li {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 21px;
-    counter-increment: rank;
-
-    &::before {
-      content: counter(rank) '.';
-      width: 2ch;
-      color: $color-gray;
-    }
-  }
-
-  li.is-me {
-    color: $color-light-green;
-  }
-}
-
-.gm-board-sprite {
-  width: 30px;
-}
-
-.gm-board-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-
-  em {
-    font-style: normal;
-    color: $color-gray;
-  }
-}
-
-.gm-board-progress {
-  color: $color-gold;
-}
-
 // ---------- Skeniranje (preko celog ekrana) ----------
 
 .gm-overlay {

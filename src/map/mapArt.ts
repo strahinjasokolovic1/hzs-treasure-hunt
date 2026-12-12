@@ -1,18 +1,18 @@
-// Mapa treasure hunta: pixel art 180 x 340, crta se jednom na platnu (kao igrica na sajtu HZS 2026).
+// Mapa treasure hunta: pixel art 180 x 316, crta se jednom na platnu (kao igrica na sajtu HZS 2026).
 // Sablasno groblje po uzoru na footer sajta (crno-sivo, magla, siluete grobova), radioaktivna
 // bureta i krugovi, i put od sluzi kroz 5 checkpointa. Grobovi, kovceg i likovi su
 // slike preko platna (TreasureMap.tsx), pa su krupni i ostri.
 
 export const MAP_W = 180;
-export const MAP_H = 340;
+export const MAP_H = 316;
 
 /** Polozaji na mapi (u pikselima mape): 0 = start, 1..5 = checkpoint po redu napretka. */
 export const NODES: { x: number; y: number }[] = [
-  { x: 90, y: 322 },
-  { x: 46, y: 278 },
-  { x: 134, y: 230 },
-  { x: 46, y: 182 },
-  { x: 134, y: 136 },
+  { x: 90, y: 298 },
+  { x: 46, y: 259 },
+  { x: 134, y: 217 },
+  { x: 46, y: 175 },
+  { x: 134, y: 133 },
   { x: 90, y: 92 },
 ];
 
@@ -115,7 +115,7 @@ function drawSky(px: Px) {
   }
   // bled mesec sa sivim oreolom
   const mx = 140;
-  const my = 30;
+  const my = 46;
   for (let y = -22; y <= 22; y++) {
     for (let x = -22; x <= 22; x++) {
       const d = Math.sqrt(x * x + y * y);
@@ -172,9 +172,9 @@ function drawGraveyardHorizon(px: Px) {
 function drawGroundFog(px: Px) {
   // pramenovi magle preko crne zemlje
   fogBand(px, 128, 7, 4, 30, 31, 0.1);
-  fogBand(px, 196, 8, 5, 36, 32, 0.09);
-  fogBand(px, 252, 7, 4, 28, 33, 0.1);
-  fogBand(px, 306, 9, 4, 34, 34, 0.12);
+  fogBand(px, 192, 8, 5, 36, 32, 0.09);
+  fogBand(px, 240, 7, 4, 28, 33, 0.1);
+  fogBand(px, 286, 9, 4, 34, 34, 0.12);
 }
 
 // Znak radijacije 7 x 7: tri lopatice i tacka u sredini.
@@ -234,8 +234,8 @@ function drawToxicRing(px: Px, cx: number, cy: number, r: number) {
 function drawProps(px: Px) {
   drawToxicRing(px, 22, 130, 13);
   drawToxicRing(px, 163, 163, 11);
-  drawBarrel(px, 6, 206);
-  drawBarrel(px, 154, 244);
+  drawBarrel(px, 6, 196);
+  drawBarrel(px, 156, 236);
 }
 
 /** Tacke duz staze na svakih `spacing` px (po duzini puta), sa smerom (tangentom). */

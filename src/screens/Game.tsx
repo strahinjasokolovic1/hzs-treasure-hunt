@@ -263,7 +263,6 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
             </details>
           )}
 
-          <Leaderboard ranking={ranking} myTeamId={session.teamId} />
         </section>
       </main>
 
@@ -329,31 +328,6 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
         </div>
       )}
     </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-
-function Leaderboard({ ranking, myTeamId }: { ranking: PublicTeam[]; myTeamId: string }) {
-  if (ranking.length === 0) return null;
-  return (
-    <PixelPanel tone="dark" className="gm-board">
-      <h3>Timovi</h3>
-      <ol>
-        {ranking.map((t) => (
-          <li key={t.id} className={t.id === myTeamId ? 'is-me' : ''}>
-            <Sprite characterId={t.character_id} portrait className="gm-board-sprite" />
-            <span className="gm-board-name">
-              {teamName(t.character_id)}
-              {t.id === myTeamId && <em> (vi)</em>}
-            </span>
-            <span className="gm-board-progress">
-              {t.finished_at ? '★ BLAGO' : `${t.progress}/${TOTAL_CHECKPOINTS}`}
-            </span>
-          </li>
-        ))}
-      </ol>
-    </PixelPanel>
   );
 }
 
