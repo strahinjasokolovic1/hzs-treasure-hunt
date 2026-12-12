@@ -1,6 +1,6 @@
 // Mapa treasure hunta: pixel art 180 x 340, crta se jednom na platnu (kao igrica na sajtu HZS 2026).
-// Nebo sa mesecom, fakultet na horizontu, brda u ditheringu (kao pozadina naslovne strane),
-// cisto tamno tlo i debela isprekidana staza kroz 5 checkpointa. Grobovi, kovceg i likovi su
+// Sablasno groblje po uzoru na footer sajta (crno-sivo, magla, siluete grobova), radioaktivna
+// bureta i krugovi, i put od sluzi kroz 5 checkpointa. Grobovi, kovceg i likovi su
 // slike preko platna (TreasureMap.tsx), pa su krupni i ostri.
 
 export const MAP_W = 180;
@@ -29,7 +29,12 @@ const C = {
   white: '#E3E9F2',
   black: '#1C160D',
   gold: '#F2D45C',
-  ground: '#1A0D1F',
+  void: '#100D12',
+  dusk: '#1E1C22',
+  ash: '#2C2D33',
+  goldDark: '#B88A26',
+  goldLight: '#F8E9A6',
+  toxicDeep: '#123A22',
 };
 
 function hash(x: number, y: number, seed = 0): number {
@@ -77,92 +82,160 @@ export function pathPoints(): { x: number; y: number }[] {
 
 type Px = (x: number, y: number, color: string) => void;
 
-const SKY_H = 92;
+// Sablasna noc po uzoru na footer sajta HZS 2026: crno-sivo nebo, talasaste sive magle,
+// crna brda sa siluetama grobova i krsta, a dole crna zemlja kroz koju se vuku pramenovi magle.
+const FOG = (a: number) => `rgba(106, 113, 124, ${a})`;
+const RIDGE_Y = 98;
+
+const ridge = (x: number) => Math.round(RIDGE_Y + (smoothNoise1d(x, 34, 5) - 0.5) * 12 + (smoothNoise1d(x, 11, 6) - 0.5) * 3);
+
+/** Talasasta traka magle sa stepenastim ivicama (kao na footeru). */
+function fogBand(px: Px, y0: number, thick: number, amp: number, scale: number, seed: number, alpha: number) {
+  for (let x = 0; x < MAP_W; x++) {
+    const top = Math.round(y0 + (smoothNoise1d(x, scale, seed) - 0.5) * 2 * amp);
+    const t = Math.max(2, Math.round(thick * (0.6 + smoothNoise1d(x, scale * 0.7, seed + 1) * 0.6)));
+    for (let y = top; y < top + t; y++) px(x, y, FOG(alpha));
+  }
+}
 
 function drawSky(px: Px) {
-  // Tri pojasa neba sa dithering prelazima (svetloljubicasta -> ljubicasta -> tamna).
-  for (let y = 0; y < SKY_H + 20; y++) {
+  // nebo: skoro crno gore, sivlje ka horizontu, prelazi u ditheringu
+  for (let y = 0; y < RIDGE_Y + 12; y++) {
+    const t = y / (RIDGE_Y + 12);
     for (let x = 0; x < MAP_W; x++) {
-      const t = y / SKY_H;
-      let col = C.lightPurple;
-      if (t > 0.35) col = dither(x, y) < (t - 0.35) * 3 ? C.purple : C.lightPurple;
-      if (t > 0.68) col = dither(x, y) < (t - 0.68) * 3.2 ? C.darkPurple : C.purple;
+      let col = C.void;
+      if (t > 0.3) col = dither(x, y) < (t - 0.3) * 2.4 ? C.dusk : C.void;
+      if (t > 0.72) col = dither(x, y) < (t - 0.72) * 3.2 ? C.ash : C.dusk;
       px(x, y, col);
     }
   }
-  // malo zvezda, samo visoko na nebu
-  for (let i = 0; i < 18; i++) {
-    const x = Math.floor(hash(i, 1, 7) * MAP_W);
-    const y = Math.floor(4 + hash(i, 2, 7) * 40);
-    px(x, y, C.white);
-    if (hash(i, 3, 7) > 0.75) {
-      px(x - 1, y, C.lightGreen);
-      px(x + 1, y, C.lightGreen);
-      px(x, y - 1, C.lightGreen);
-      px(x, y + 1, C.lightGreen);
+  // retke, blede zvezde
+  for (let i = 0; i < 14; i++) {
+    px(Math.floor(hash(i, 1, 7) * MAP_W), Math.floor(4 + hash(i, 2, 7) * 44), hash(i, 3, 7) > 0.6 ? C.gray : C.darkGray);
+  }
+  // bled mesec sa sivim oreolom
+  const mx = 140;
+  const my = 30;
+  for (let y = -22; y <= 22; y++) {
+    for (let x = -22; x <= 22; x++) {
+      const d = Math.sqrt(x * x + y * y);
+      if (d <= 13.5) px(mx + x, my + y, '#D5DAE2');
+      else if (d <= 15) px(mx + x, my + y, C.gray);
+      else if (d <= 21 && dither(mx + x, my + y) < (21 - d) / 14) px(mx + x, my + y, C.ash);
     }
   }
-  // mesec (kao na naslovnoj strani) sa par kratera
-  const mx = 146;
-  const my = 26;
-  for (let y = -16; y <= 16; y++) {
-    for (let x = -16; x <= 16; x++) {
-      const d = x * x + y * y;
-      if (d <= 15.5 * 15.5) px(mx + x, my + y, C.white);
-      else if (d <= 17.5 * 17.5 && dither(mx + x, my + y) < 0.35) px(mx + x, my + y, C.lightGreen);
+  for (const [cx, cy, r] of [[-4, -3, 3.2], [5, 4, 2.2], [5, -6, 1.6], [-5, 6, 1.4]] as const) {
+    for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (x * x + y * y <= r * r) px(mx + cx + x, my + cy + y, '#B4BBC6');
+  }
+  // magle iza groblja (svetlije, kao na footeru)
+  fogBand(px, 62, 10, 5, 40, 21, 0.16);
+  fogBand(px, 74, 9, 5, 32, 22, 0.22);
+  fogBand(px, 84, 9, 4, 26, 23, 0.3);
+}
+
+const TOMB = ['..kkkk..', '.kkkkkk.', 'kkkkkkkk', 'kkkkkkkk', 'kkkkkkkk', 'kkkkkkkk', 'kkkkkkkk', 'kkkkkkkk', 'kkkkkkkk'];
+const CROSS = [
+  '....k....',
+  '...kkk...',
+  '....k....',
+  'k..kkk..k',
+  'kkkkkkkkk',
+  'k..kkk..k',
+  '....k....',
+  '...kkk...',
+  '...kkk...',
+  '...kkk...',
+  '...kkk...',
+  '..kkkkk..',
+];
+
+function stamp(px: Px, art: string[], ox: number, oy: number, color: string) {
+  art.forEach((row, y) => [...row].forEach((ch, x) => ch === 'k' && px(ox + x, oy + y, color)));
+}
+
+function drawGraveyardHorizon(px: Px) {
+  // bledi grobovi u magli, iza brda
+  for (const [x, dy] of [[14, -14], [58, -12], [118, -15], [166, -11]] as const) {
+    stamp(px, TOMB, x, ridge(x + 4) + dy, FOG(0.35));
+  }
+  stamp(px, CROSS, 100, ridge(104) - 22, FOG(0.3));
+  // crna brda
+  for (let x = 0; x < MAP_W; x++) {
+    for (let y = ridge(x); y < MAP_H; y++) px(x, y, C.black);
+  }
+  // siluete na grebenu (dalje od kovcega u sredini)
+  for (const x of [8, 34, 148]) stamp(px, TOMB, x, ridge(x + 4) - 8, C.black);
+  stamp(px, CROSS, 160, ridge(164) - 11, C.black);
+  stamp(px, CROSS, 20, ridge(24) - 11, C.black);
+}
+
+function drawGroundFog(px: Px) {
+  // pramenovi magle preko crne zemlje
+  fogBand(px, 128, 7, 4, 30, 31, 0.1);
+  fogBand(px, 196, 8, 5, 36, 32, 0.09);
+  fogBand(px, 252, 7, 4, 28, 33, 0.1);
+  fogBand(px, 306, 9, 4, 34, 34, 0.12);
+}
+
+// Znak radijacije 7 x 7: tri lopatice i tacka u sredini.
+const TREFOIL = ['kkk.kkk', 'kkk.kkk', '.kk.kk.', '...k...', '.......', '..kkk..', '..kkk..'];
+
+/** Radioaktivno bure 16 x 22: zuto, zaobljeno, sa dva obruca, znakom radijacije i sluzi na poklopcu. */
+function drawBarrel(px: Px, ox: number, oy: number) {
+  const W = 16;
+  const H = 22;
+  const inside = (x: number, y: number) => {
+    if (y < 0 || y >= H || x < 0 || x >= W) return false;
+    const cut = y === 0 || y === H - 1 ? 3 : y === 1 || y === H - 2 ? 1 : 0; // zaobljeni uglovi
+    return x >= cut && x < W - cut;
+  };
+  // senka na zemlji (spljostena)
+  for (let x = 1; x < W - 1; x++) px(ox + x, oy + H, C.void);
+  for (let x = 3; x < W - 3; x++) px(ox + x, oy + H + 1, C.void);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (!inside(x, y)) continue;
+      const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
+      let c = x <= 3 ? C.goldLight : x >= 12 ? C.goldDark : C.gold;
+      if (y === 6 || y === 7 || y === 15 || y === 16) c = x <= 3 ? C.gray : x >= 12 ? C.black : C.darkGray; // obruci
+      px(ox + x, oy + y, edge ? C.black : c);
     }
   }
-  for (const [cx, cy, r] of [[-5, -3, 3.2], [5, 5, 2.2], [6, -6, 1.6]] as const) {
-    for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (x * x + y * y <= r * r) px(mx + cx + x, my + cy + y, '#C9D0DC');
+  TREFOIL.forEach((row, y) => [...row].forEach((ch, x) => ch === 'k' && px(ox + 4 + x, oy + 8 + y, C.black)));
+  // sluz na poklopcu i curi niz bure
+  for (let x = 2; x < W - 2; x++) {
+    px(ox + x, oy + 1, C.green);
+    px(ox + x, oy + 2, x % 4 === 1 ? C.lightGreen : C.darkGreen);
+  }
+  for (const [x, len] of [[3, 5], [7, 3], [11, 7]] as const) {
+    for (let k = 0; k < len; k++) px(ox + x, oy + 3 + k, k === len - 1 ? C.darkGreen : C.green);
+    px(ox + x + 1, oy + 3, C.darkGreen);
   }
 }
 
-function drawBuilding(px: Px) {
-  // Fakultet na horizontu: blokovi sa prozorima koji svetle (kao zgrade na naslovnoj).
-  const base = 84;
-  const blocks = [
-    { x: 8, w: 26, h: 26 },
-    { x: 34, w: 36, h: 40 },
-    { x: 70, w: 14, h: 20 },
-    { x: 106, w: 28, h: 32 },
-    { x: 134, w: 18, h: 20 },
-  ];
-  for (const b of blocks) {
-    for (let y = base - b.h; y < base; y++) {
-      for (let x = b.x; x < b.x + b.w; x++) {
-        const edge = x === b.x || x === b.x + b.w - 1 || y === base - b.h;
-        px(x, y, edge ? C.black : C.deepPurple);
-      }
-    }
-    for (let y = base - b.h + 4; y < base - 4; y += 5) {
-      for (let x = b.x + 4; x < b.x + b.w - 4; x += 5) {
-        const r = hash(x, y, 3);
-        if (r < 0.4) continue;
-        const col = r > 0.85 ? C.gold : r > 0.6 ? C.green : C.purple;
-        for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 2; dx++) px(x + dx, y + dy, col);
-      }
+/** Radioaktivni krug na zemlji: svetleci zeleni prsten (spljosten) sa znakom radijacije. */
+function drawToxicRing(px: Px, cx: number, cy: number, r: number) {
+  const sq = 0.5;
+  for (let y = -Math.ceil(r * sq) - 2; y <= Math.ceil(r * sq) + 2; y++) {
+    for (let x = -r - 2; x <= r + 2; x++) {
+      const d = Math.sqrt(x * x + (y / sq) * (y / sq));
+      const X = cx + x;
+      const Y = cy + y;
+      if (d <= r - 3) px(X, Y, C.toxicDeep);
+      else if (d <= r - 2) px(X, Y, C.darkGreen);
+      else if (d <= r - 1) px(X, Y, C.green);
+      else if (d <= r) px(X, Y, C.lightGreen);
+      else if (d <= r + 1.5) px(X, Y, C.toxicDeep);
     }
   }
-  // antena sa crvenim svetlom
-  for (let y = base - 50; y < base - 40; y++) px(52, y, C.black);
-  px(52, base - 51, '#E0475E');
+  TREFOIL.forEach((row, y) => [...row].forEach((ch, x) => ch === 'k' && px(cx - 3 + x, cy - 3 + y, C.gold)));
 }
 
-function drawHills(px: Px) {
-  const layers = [
-    { top: 80, amp: 9, scale: 30, seed: 11, a: C.purple, b: C.darkPurple },
-    { top: 96, amp: 8, scale: 24, seed: 23, a: C.darkPurple, b: C.deepPurple },
-    { top: 112, amp: 6, scale: 20, seed: 37, a: C.deepPurple, b: C.ground },
-  ];
-  for (const L of layers) {
-    for (let x = 0; x < MAP_W; x++) {
-      const ridge = Math.round(L.top + (smoothNoise1d(x, L.scale, L.seed) - 0.5) * 2 * L.amp);
-      for (let y = ridge; y < MAP_H; y++) {
-        const depth = (y - ridge) / 50;
-        px(x, y, dither(x, y) < depth * 0.9 ? L.b : L.a);
-      }
-    }
-  }
+function drawProps(px: Px) {
+  drawToxicRing(px, 22, 130, 13);
+  drawToxicRing(px, 163, 163, 11);
+  drawBarrel(px, 6, 206);
+  drawBarrel(px, 154, 244);
 }
 
 /** Tacke duz staze na svakih `spacing` px (po duzini puta), sa smerom (tangentom). */
@@ -281,7 +354,8 @@ export function drawMap(canvas: HTMLCanvasElement) {
     g.fillRect(x, y, 1, 1);
   };
   drawSky(px);
-  drawBuilding(px);
-  drawHills(px);
+  drawGraveyardHorizon(px);
+  drawGroundFog(px);
+  drawProps(px);
   drawSlimeRoad(px);
 }
