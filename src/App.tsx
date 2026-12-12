@@ -13,7 +13,7 @@ export default function App() {
   if (!isConfigured) {
     return (
       <p style={{ padding: 32, fontSize: 24 }}>
-        Nedostaju VITE_SUPABASE_URL i VITE_SUPABASE_PUBLISHABLE_KEY (fajl .env.local, vidi README).
+        Nedostaju VITE_SUPABASE_URL i VITE_SUPABASE_PUBLISHABLE_KEY (fajl .env.local ili podešavanja na Vercelu).
       </p>
     );
   }
