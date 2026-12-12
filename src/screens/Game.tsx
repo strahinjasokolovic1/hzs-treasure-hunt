@@ -217,10 +217,7 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
             <>
               {currentHint ? (
                 <PixelPanel tone="green" className="gm-hint">
-                  <span className="gm-hint-label">
-                    Hint #{currentHint.step}
-                    <small>checkpoint {currentHint.step} od {TOTAL_CHECKPOINTS}</small>
-                  </span>
+                  <span className="gm-hint-label">Hint #{currentHint.step}</span>
                   <p className="gm-hint-text">{currentHint.text}</p>
                 </PixelPanel>
               ) : (
