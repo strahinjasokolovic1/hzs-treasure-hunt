@@ -197,24 +197,65 @@ function disc(px: Px, cx: number, cy: number, r: number, color: string, squash =
   }
 }
 
+type Blob = { x: number; y: number; r: number; squash: number };
+
+/** Mrlja sluzi ispod checkpointa: sredina + latice u krug + kapljice rasute okolo. */
+function splat(cx: number, cy: number, R: number, seed: number): Blob[] {
+  const sq = 0.5; // gledano iskosa: mrlja je spljostena
+  const out: Blob[] = [{ x: cx, y: cy, r: R * 0.72, squash: sq }];
+  const lobes = 9;
+  for (let i = 0; i < lobes; i++) {
+    const a = (i / lobes) * Math.PI * 2 + hash(i, 1, seed) * 0.5;
+    const d = R * (0.45 + hash(i, 2, seed) * 0.25);
+    out.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d * sq, r: R * (0.3 + hash(i, 3, seed) * 0.22), squash: sq });
+  }
+  const drops = 11;
+  for (let i = 0; i < drops; i++) {
+    const a = (i / drops) * Math.PI * 2 + hash(i, 4, seed) * 0.6;
+    const d = R * (1.05 + hash(i, 5, seed) * 0.5);
+    out.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d * sq, r: 1.2 + hash(i, 6, seed) * 1.6, squash: 0.75 });
+  }
+  return out;
+}
+
 function drawSlimeRoad(px: Px) {
-  // Neprekidan put od sluzi: crni obod sa senkom, tamnozelene ivice, zeleno telo i svetli
-  // odsjaj na gornjoj strani. Sirina malo talasa duz puta, a ponegde je put deblji (grudva).
+  // Sirok put od sluzi: crni obod sa senkom, tamnozelene ivice, zeleno telo i svetli odsjaj.
+  // Ivice su neravne (grudve), a pored puta su rasute kapljice; ispod svakog checkpointa je
+  // okrugla mrlja sluzi sa kapljicama u krug.
   const pts = pathSamples(0.5);
-  const radius = (s: number) => 3.1 + smoothNoise1d(s, 14, 61) * 1.3 + (smoothNoise1d(s, 5, 62) > 0.82 ? 0.9 : 0);
-  // bare ispod checkpointa (grob stoji u bari sluzi)
-  const pools = NODES.map((n) => ({ x: n.x, y: n.y + 1, r: 11 }));
-  for (const p of pools) disc(px, p.x, p.y + 1.5, p.r + 1.2, C.black, 0.45);
-  for (const p of pts) disc(px, p.x, p.y + 1.4, radius(p.s) + 1, C.black);
-  for (const p of pools) disc(px, p.x, p.y, p.r, C.darkGreen, 0.42);
-  for (const p of pts) disc(px, p.x, p.y, radius(p.s), C.darkGreen);
-  for (const p of pools) disc(px, p.x, p.y - 0.6, p.r - 1.6, C.green, 0.36);
-  for (const p of pts) disc(px, p.x, p.y - 0.6, radius(p.s) - 1.1, C.green);
+  const radius = (s: number) => 4.6 + smoothNoise1d(s, 14, 61) * 1.6 + (smoothNoise1d(s, 5, 62) > 0.8 ? 1.2 : 0);
+  const blobs: Blob[] = pts.map((p) => ({ x: p.x, y: p.y, r: radius(p.s), squash: 1 }));
+
+  // grudve uz ivice i kapljice pored puta
+  pathSamples(5).forEach((p, i) => {
+    const side = hash(i, 7, 64) > 0.5 ? 1 : -1;
+    const nx = -p.ty * side;
+    const ny = p.tx * side;
+    const r = radius(p.s);
+    if (hash(i, 8, 64) > 0.45) {
+      const br = 1.6 + hash(i, 9, 64) * 1.4;
+      blobs.push({ x: p.x + nx * (r + br * 0.3), y: p.y + ny * (r + br * 0.3), r: br, squash: 1 });
+    }
+    if (hash(i, 10, 64) > 0.55) {
+      const d = r + 3 + hash(i, 11, 64) * 4;
+      blobs.push({ x: p.x + nx * d, y: p.y + ny * d, r: 0.9 + hash(i, 12, 64) * 1.1, squash: 1 });
+    }
+  });
+
+  // mrlje ispod checkpointa (start i kovceg imaju manju)
+  NODES.forEach((n, i) => {
+    const R = i === 0 ? 15 : i === NODES.length - 1 ? 24 : 27;
+    blobs.push(...splat(n.x, n.y + (i === 0 ? 1 : 5), R, 70 + i));
+  });
+
+  for (const b of blobs) disc(px, b.x, b.y + 1.4, b.r + 1, C.black, b.squash);
+  for (const b of blobs) disc(px, b.x, b.y, b.r, C.darkGreen, b.squash);
+  for (const b of blobs) if (b.r > 1.4) disc(px, b.x, b.y - 0.6, b.r - 1.1, C.green, b.squash);
+
   // odsjaj: kratke svetle crtice na gornjoj ivici puta
   for (const p of pts) {
     if (smoothNoise1d(p.s, 7, 63) < 0.45) continue;
-    const r = radius(p.s) - 1.9;
-    // normala ka gore (na ekranu)
+    const r = radius(p.s) - 2.2;
     let nx = -p.ty;
     let ny = p.tx;
     if (ny > 0) {
@@ -223,8 +264,9 @@ function drawSlimeRoad(px: Px) {
     }
     px(Math.round(p.x + nx * r), Math.round(p.y - 0.6 + ny * r), C.lightGreen);
   }
-  for (const p of pools) {
-    for (let x = -5; x <= 1; x++) px(p.x + x, Math.round(p.y - 3), C.lightGreen);
+  // odsjaj na vecim grudvama i kapljicama
+  for (const b of blobs) {
+    if (b.squash === 1 && b.r >= 1.6 && b.r < 4) px(Math.round(b.x - b.r * 0.4), Math.round(b.y - b.r * 0.5), C.lightGreen);
   }
 }
 

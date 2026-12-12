@@ -72,11 +72,11 @@ const BUBBLES = (() => {
     const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
     return v - Math.floor(v);
   };
-  const free = pathSamples(1).filter((p) => NODES.every((n) => Math.hypot(n.x - p.x, n.y - p.y) > 16));
+  const free = pathSamples(1).filter((p) => NODES.every((n) => Math.hypot(n.x - p.x, n.y - p.y) > 26));
   const count = 22;
   return Array.from({ length: count }, (_, i) => {
     const p = free[Math.floor(((i + rand(i, 1) * 0.8) / count) * free.length)];
-    const off = (rand(i, 2) - 0.5) * 3; // malo levo/desno od sredine puta
+    const off = (rand(i, 2) - 0.5) * 5; // malo levo/desno od sredine puta
     return {
       x: p.x - p.ty * off,
       y: p.y + p.tx * off - 0.5,
