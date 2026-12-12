@@ -19,6 +19,8 @@ const json = (body: unknown, status = 200) =>
 
 const url = Deno.env.get('SUPABASE_URL') ?? '';
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+// Sema sa funkcijama igre (PostgREST je bira zaglavljem Content-Profile).
+const DB_SCHEMA = 'public-hzs-treasure-hunt';
 
 type RpcError = { code?: string; message?: string };
 
@@ -30,6 +32,8 @@ async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<{
       apikey: serviceKey,
       Authorization: `Bearer ${serviceKey}`,
       'Content-Type': 'application/json',
+      'Content-Profile': DB_SCHEMA,
+      'Accept-Profile': DB_SCHEMA,
     },
     body: JSON.stringify(args),
   });

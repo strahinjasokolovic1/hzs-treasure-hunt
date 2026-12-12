@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchGame, fetchTeams } from './api';
-import { supabase } from './supabase';
+import { DB_SCHEMA, supabase } from './supabase';
 import type { Game, PublicTeam } from './types';
 
 /**
@@ -34,8 +34,8 @@ export function useLive() {
 
     const channel = supabase
       .channel('th-live')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'th_teams' }, schedule)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'th_game' }, schedule)
+      .on('postgres_changes', { event: '*', schema: DB_SCHEMA, table: 'th_teams' }, schedule)
+      .on('postgres_changes', { event: '*', schema: DB_SCHEMA, table: 'th_game' }, schedule)
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') schedule();
       });

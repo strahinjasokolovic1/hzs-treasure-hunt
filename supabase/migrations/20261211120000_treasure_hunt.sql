@@ -1,6 +1,9 @@
 -- HZS Treasure Hunt: sema baze.
 --
--- Javno (schema public, citanje za sve, realtime):
+-- Sve je u posebnim semama, pa baza moze da deli Supabase projekat sa drugim aplikacijama.
+-- Ime seme ima crtice, pa se u SQL-u uvek pise pod navodnicima: "public-hzs-treasure-hunt".
+--
+-- Javno (schema "public-hzs-treasure-hunt", citanje za sve, realtime; izlozena preko API-ja):
 --   th_game   - stanje igre (jedan red): lobby -> running -> finished
 --   th_teams  - izabrani lik i napredak (0..5). Ovo vide svi timovi na mapi.
 --               Tim nema svoje ime: zove se kao lik koji je izabrao (imena likova su u aplikaciji).
@@ -17,6 +20,11 @@
 
 create extension if not exists pgcrypto with schema extensions;
 
+create schema if not exists "public-hzs-treasure-hunt";
+grant usage on schema "public-hzs-treasure-hunt" to anon, authenticated, service_role;
+-- Funkcije u novoj semi se ne izvrsavaju automatski za sve (dozvole se daju pojedinacno, dole).
+alter default privileges in schema "public-hzs-treasure-hunt" revoke execute on functions from public;
+
 create schema if not exists th_private;
 revoke all on schema th_private from public;
 
@@ -24,7 +32,7 @@ revoke all on schema th_private from public;
 -- Tabele
 -- ---------------------------------------------------------------------------
 
-create table public.th_game (
+create table "public-hzs-treasure-hunt".th_game (
   id boolean primary key default true check (id),
   status text not null default 'lobby' check (status in ('lobby', 'running', 'finished')),
   started_at timestamptz,
@@ -32,9 +40,9 @@ create table public.th_game (
   updated_at timestamptz not null default now()
 );
 
-insert into public.th_game default values;
+insert into "public-hzs-treasure-hunt".th_game default values;
 
-create table public.th_teams (
+create table "public-hzs-treasure-hunt".th_teams (
   id uuid primary key default gen_random_uuid(),
   character_id smallint not null check (character_id between 1 and 10),
   progress smallint not null default 0 check (progress between 0 and 5),
@@ -44,10 +52,10 @@ create table public.th_teams (
 );
 
 -- Jedan lik = jedan tim (i ime tima).
-create unique index th_teams_character_key on public.th_teams (character_id);
+create unique index th_teams_character_key on "public-hzs-treasure-hunt".th_teams (character_id);
 
 create table th_private.team_secrets (
-  team_id uuid primary key references public.th_teams (id) on delete cascade,
+  team_id uuid primary key references "public-hzs-treasure-hunt".th_teams (id) on delete cascade,
   access_code text not null unique check (access_code ~ '^[0-9]{4}$'),
   route smallint[] check (route is null or cardinality(route) = 5),
   route_assigned_at timestamptz
@@ -58,7 +66,7 @@ create unique index team_secrets_route_key on th_private.team_secrets (route) wh
 
 create table th_private.sessions (
   token_hash bytea primary key,
-  team_id uuid not null references public.th_teams (id) on delete cascade,
+  team_id uuid not null references "public-hzs-treasure-hunt".th_teams (id) on delete cascade,
   created_at timestamptz not null default now(),
   last_seen_at timestamptz not null default now()
 );
@@ -74,7 +82,7 @@ create table th_private.checkpoints (
 
 create table th_private.scans (
   id bigint generated always as identity primary key,
-  team_id uuid not null references public.th_teams (id) on delete cascade,
+  team_id uuid not null references "public-hzs-treasure-hunt".th_teams (id) on delete cascade,
   checkpoint_id smallint,
   payload text,
   result text not null,
@@ -97,17 +105,17 @@ create table th_private.settings (
 );
 
 -- ---------------------------------------------------------------------------
--- Pristup: javne tabele samo za citanje, privatna sema zatvorena
+-- Pristup: tabele javne seme samo za citanje, privatna sema zatvorena
 -- ---------------------------------------------------------------------------
 
-alter table public.th_game enable row level security;
-alter table public.th_teams enable row level security;
+alter table "public-hzs-treasure-hunt".th_game enable row level security;
+alter table "public-hzs-treasure-hunt".th_teams enable row level security;
 
-create policy "th_game: svi citaju" on public.th_game for select to anon, authenticated using (true);
-create policy "th_teams: svi citaju" on public.th_teams for select to anon, authenticated using (true);
+create policy "th_game: svi citaju" on "public-hzs-treasure-hunt".th_game for select to anon, authenticated using (true);
+create policy "th_teams: svi citaju" on "public-hzs-treasure-hunt".th_teams for select to anon, authenticated using (true);
 
-revoke insert, update, delete, truncate on public.th_game, public.th_teams from anon, authenticated;
-grant select on public.th_game, public.th_teams to anon, authenticated;
+revoke insert, update, delete, truncate on "public-hzs-treasure-hunt".th_game, "public-hzs-treasure-hunt".th_teams from anon, authenticated;
+grant select on "public-hzs-treasure-hunt".th_game, "public-hzs-treasure-hunt".th_teams to anon, authenticated, service_role;
 
 alter table th_private.team_secrets enable row level security;
 alter table th_private.sessions enable row level security;
@@ -120,7 +128,7 @@ alter table th_private.settings enable row level security;
 do $$
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    alter publication supabase_realtime add table public.th_game, public.th_teams;
+    alter publication supabase_realtime add table "public-hzs-treasure-hunt".th_game, "public-hzs-treasure-hunt".th_teams;
   end if;
 end $$;
 
@@ -139,9 +147,9 @@ begin
 end;
 $$;
 
-create trigger th_teams_touch before update on public.th_teams
+create trigger th_teams_touch before update on "public-hzs-treasure-hunt".th_teams
   for each row execute function th_private.touch_updated_at();
-create trigger th_game_touch before update on public.th_game
+create trigger th_game_touch before update on "public-hzs-treasure-hunt".th_game
   for each row execute function th_private.touch_updated_at();
 
 create or replace function th_private.hash_token(p_token text)
@@ -257,7 +265,7 @@ as $$
     'progress', t.progress,
     'finished_at', t.finished_at
   )
-  from public.th_teams t
+  from "public-hzs-treasure-hunt".th_teams t
   where t.id = p_team_id;
 $$;
 
@@ -269,14 +277,14 @@ stable
 set search_path = ''
 as $$
   select coalesce(jsonb_agg(jsonb_build_object('step', s.step, 'text', c.hint) order by s.step), '[]'::jsonb)
-    from public.th_teams t
+    from "public-hzs-treasure-hunt".th_teams t
     join th_private.team_secrets ts on ts.team_id = t.id
     cross join lateral unnest(ts.route) with ordinality as s(checkpoint_id, step)
     join th_private.checkpoints c on c.id = s.checkpoint_id
    where t.id = p_team_id
      and ts.route is not null
      and s.step <= least(t.progress + 1, 5)
-     and exists (select 1 from public.th_game g where g.status in ('running', 'finished'));
+     and exists (select 1 from "public-hzs-treasure-hunt".th_game g where g.status in ('running', 'finished'));
 $$;
 
 -- ---------------------------------------------------------------------------
@@ -284,7 +292,7 @@ $$;
 -- ---------------------------------------------------------------------------
 
 -- Prijava tima = izbor lika. Tim se zove kao lik.
-create or replace function public.th_signup(p_character_id int)
+create or replace function "public-hzs-treasure-hunt".th_signup(p_character_id int)
 returns jsonb
 language plpgsql
 security definer
@@ -299,13 +307,13 @@ begin
     raise exception 'invalid_character' using errcode = 'P0001';
   end if;
 
-  select status into v_status from public.th_game where id;
+  select status into v_status from "public-hzs-treasure-hunt".th_game where id;
   if v_status = 'finished' then
     raise exception 'game_finished' using errcode = 'P0001';
   end if;
 
   begin
-    insert into public.th_teams (character_id) values (p_character_id) returning id into v_team;
+    insert into "public-hzs-treasure-hunt".th_teams (character_id) values (p_character_id) returning id into v_team;
   exception when unique_violation then
     raise exception 'character_taken' using errcode = 'P0001';
   end;
@@ -331,7 +339,7 @@ begin
 end;
 $$;
 
-create or replace function public.th_login(p_code text)
+create or replace function "public-hzs-treasure-hunt".th_login(p_code text)
 returns jsonb
 language plpgsql
 security definer
@@ -366,7 +374,7 @@ begin
 end;
 $$;
 
-create or replace function public.th_me(p_token text)
+create or replace function "public-hzs-treasure-hunt".th_me(p_token text)
 returns jsonb
 language plpgsql
 security definer
@@ -384,7 +392,7 @@ begin
 end;
 $$;
 
-create or replace function public.th_logout(p_token text)
+create or replace function "public-hzs-treasure-hunt".th_logout(p_token text)
 returns void
 language sql
 security definer
@@ -396,7 +404,7 @@ $$;
 -- Skeniran QR kod. Sadrzaj koda je "HZSTH:<tajna>"; rucno se moze uneti i samo tajna.
 -- Rezultat: ok=true (napredak, sledeci hint) ili error: unknown_code / wrong_checkpoint /
 -- already_scanned / already_finished / game_not_running / no_route / too_many_scans.
-create or replace function public.th_scan(p_token text, p_payload text)
+create or replace function "public-hzs-treasure-hunt".th_scan(p_token text, p_payload text)
 returns jsonb
 language plpgsql
 security definer
@@ -411,14 +419,14 @@ declare
   v_checkpoint smallint;
   v_result text;
 begin
-  select status into v_status from public.th_game where id;
+  select status into v_status from "public-hzs-treasure-hunt".th_game where id;
   if v_status <> 'running' then
     return jsonb_build_object('ok', false, 'error', 'game_not_running');
   end if;
 
   -- Red tima se zakljucava: dva telefona istog tima ne mogu istovremeno da preskoce korak.
   select t.progress, ts.route into v_progress, v_route
-    from public.th_teams t
+    from "public-hzs-treasure-hunt".th_teams t
     join th_private.team_secrets ts on ts.team_id = t.id
    where t.id = v_team
      for update of t;
@@ -456,7 +464,7 @@ begin
     return jsonb_build_object('ok', false, 'error', v_result);
   end if;
 
-  update public.th_teams
+  update "public-hzs-treasure-hunt".th_teams
      set progress = v_progress + 1,
          finished_at = case when v_progress + 1 = 5 then now() else null end
    where id = v_team;
@@ -466,7 +474,7 @@ begin
     'step', v_progress + 1,
     'finished', v_progress + 1 = 5,
     'rank', case when v_progress + 1 = 5
-                 then (select count(*) from public.th_teams where finished_at is not null)
+                 then (select count(*) from "public-hzs-treasure-hunt".th_teams where finished_at is not null)
             end,
     'team', th_private.team_json(v_team),
     'hints', th_private.team_hints(v_team)
@@ -478,7 +486,7 @@ $$;
 -- API za admin panel (lozinka se proverava u svakoj funkciji)
 -- ---------------------------------------------------------------------------
 
-create or replace function public.th_admin_check(p_password text)
+create or replace function "public-hzs-treasure-hunt".th_admin_check(p_password text)
 returns boolean
 language plpgsql
 security definer
@@ -490,7 +498,7 @@ begin
 end;
 $$;
 
-create or replace function public.th_admin_state(p_password text)
+create or replace function "public-hzs-treasure-hunt".th_admin_state(p_password text)
 returns jsonb
 language plpgsql
 security definer
@@ -499,7 +507,7 @@ as $$
 begin
   perform th_private.assert_admin(p_password);
   return jsonb_build_object(
-    'game', (select to_jsonb(g) from public.th_game g where id),
+    'game', (select to_jsonb(g) from "public-hzs-treasure-hunt".th_game g where id),
     'teams', coalesce((
       select jsonb_agg(jsonb_build_object(
                'id', t.id,
@@ -512,7 +520,7 @@ begin
                'last_seen_at', (select max(s.last_seen_at) from th_private.sessions s where s.team_id = t.id),
                'devices', (select count(*) from th_private.sessions s where s.team_id = t.id)
              ) order by t.progress desc, t.finished_at nulls last, t.created_at)
-        from public.th_teams t
+        from "public-hzs-treasure-hunt".th_teams t
         join th_private.team_secrets ts on ts.team_id = t.id), '[]'::jsonb),
     'checkpoints', coalesce((
       select jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name, 'hint', c.hint, 'qr_secret', c.qr_secret) order by c.id)
@@ -520,14 +528,14 @@ begin
     'scans', coalesce((
       select jsonb_agg(x order by x.created_at desc) from (
         select s.created_at, s.result, s.checkpoint_id, t.character_id
-          from th_private.scans s join public.th_teams t on t.id = s.team_id
+          from th_private.scans s join "public-hzs-treasure-hunt".th_teams t on t.id = s.team_id
          order by s.created_at desc
          limit 60) x), '[]'::jsonb)
   );
 end;
 $$;
 
-create or replace function public.th_admin_save_checkpoint(p_password text, p_id int, p_name text, p_hint text)
+create or replace function "public-hzs-treasure-hunt".th_admin_save_checkpoint(p_password text, p_id int, p_name text, p_hint text)
 returns void
 language plpgsql
 security definer
@@ -545,7 +553,7 @@ begin
 end;
 $$;
 
-create or replace function public.th_admin_regenerate_secret(p_password text, p_id int)
+create or replace function "public-hzs-treasure-hunt".th_admin_regenerate_secret(p_password text, p_id int)
 returns text
 language plpgsql
 security definer
@@ -561,7 +569,7 @@ end;
 $$;
 
 -- Kraj igre (skeniranje se zakljucava) ili nastavak zavrsene igre.
-create or replace function public.th_admin_set_status(p_password text, p_status text)
+create or replace function "public-hzs-treasure-hunt".th_admin_set_status(p_password text, p_status text)
 returns void
 language plpgsql
 security definer
@@ -570,12 +578,12 @@ as $$
 begin
   perform th_private.assert_admin(p_password);
   if p_status = 'finished' then
-    update public.th_game set status = 'finished', finished_at = now() where id;
+    update "public-hzs-treasure-hunt".th_game set status = 'finished', finished_at = now() where id;
   elsif p_status = 'running' then
     if exists (select 1 from th_private.team_secrets where route is null) then
       raise exception 'teams_without_route' using errcode = 'P0001';
     end if;
-    update public.th_game set status = 'running', finished_at = null where id and started_at is not null;
+    update "public-hzs-treasure-hunt".th_game set status = 'running', finished_at = null where id and started_at is not null;
     if not found then
       raise exception 'game_not_started' using errcode = 'P0001';
     end if;
@@ -586,7 +594,7 @@ end;
 $$;
 
 -- Nova igra: napredak i rute se brisu (timovi ostaju), ili se brisu i svi timovi.
-create or replace function public.th_admin_reset(p_password text, p_delete_teams boolean)
+create or replace function "public-hzs-treasure-hunt".th_admin_reset(p_password text, p_delete_teams boolean)
 returns void
 language plpgsql
 security definer
@@ -595,17 +603,17 @@ as $$
 begin
   perform th_private.assert_admin(p_password);
   if p_delete_teams then
-    delete from public.th_teams where true;
+    delete from "public-hzs-treasure-hunt".th_teams where true;
   else
     update th_private.team_secrets set route = null, route_assigned_at = null where true;
-    update public.th_teams set progress = 0, finished_at = null where true;
+    update "public-hzs-treasure-hunt".th_teams set progress = 0, finished_at = null where true;
     delete from th_private.scans where true;
   end if;
-  update public.th_game set status = 'lobby', started_at = null, finished_at = null where id;
+  update "public-hzs-treasure-hunt".th_game set status = 'lobby', started_at = null, finished_at = null where id;
 end;
 $$;
 
-create or replace function public.th_admin_delete_team(p_password text, p_team_id uuid)
+create or replace function "public-hzs-treasure-hunt".th_admin_delete_team(p_password text, p_team_id uuid)
 returns void
 language plpgsql
 security definer
@@ -613,11 +621,11 @@ set search_path = ''
 as $$
 begin
   perform th_private.assert_admin(p_password);
-  delete from public.th_teams where id = p_team_id;
+  delete from "public-hzs-treasure-hunt".th_teams where id = p_team_id;
 end;
 $$;
 
-create or replace function public.th_admin_change_password(p_password text, p_new_password text)
+create or replace function "public-hzs-treasure-hunt".th_admin_change_password(p_password text, p_new_password text)
 returns void
 language plpgsql
 security definer
@@ -636,7 +644,7 @@ $$;
 -- Samo za edge funkciju th-routes (service_role)
 -- ---------------------------------------------------------------------------
 
-create or replace function public.th_svc_team_from_token(p_token text)
+create or replace function "public-hzs-treasure-hunt".th_svc_team_from_token(p_token text)
 returns uuid
 language sql
 security definer
@@ -645,14 +653,14 @@ as $$
   select th_private.team_from_token(p_token);
 $$;
 
-create or replace function public.th_svc_route_state()
+create or replace function "public-hzs-treasure-hunt".th_svc_route_state()
 returns jsonb
 language sql
 security definer
 set search_path = ''
 as $$
   select jsonb_build_object(
-    'status', (select status from public.th_game where id),
+    'status', (select status from "public-hzs-treasure-hunt".th_game where id),
     'teams', coalesce((select jsonb_agg(jsonb_build_object('team_id', team_id, 'route', route))
                          from th_private.team_secrets), '[]'::jsonb)
   );
@@ -661,7 +669,7 @@ $$;
 -- p_routes: [{ "team_id": "...", "route": [3,1,5,2,4] }, ...]. Dodeljuje se samo timovima bez rute.
 -- Svaka ruta mora biti permutacija 1..5; jedinstvenost cuva indeks team_secrets_route_key.
 -- p_start = true: igra prelazi u "running" (pokretanje iz admin panela).
-create or replace function public.th_svc_apply_routes(p_routes jsonb, p_start boolean)
+create or replace function "public-hzs-treasure-hunt".th_svc_apply_routes(p_routes jsonb, p_start boolean)
 returns int
 language plpgsql
 security definer
@@ -689,7 +697,7 @@ begin
     if exists (select 1 from th_private.team_secrets where route is null) then
       raise exception 'teams_without_route' using errcode = 'P0001';
     end if;
-    update public.th_game
+    update "public-hzs-treasure-hunt".th_game
        set status = 'running', started_at = coalesce(started_at, now()), finished_at = null
      where id;
   end if;
@@ -704,44 +712,44 @@ $$;
 revoke all on all functions in schema th_private from public, anon, authenticated;
 
 revoke execute on function
-  public.th_signup(int),
-  public.th_login(text),
-  public.th_me(text),
-  public.th_logout(text),
-  public.th_scan(text, text),
-  public.th_admin_check(text),
-  public.th_admin_state(text),
-  public.th_admin_save_checkpoint(text, int, text, text),
-  public.th_admin_regenerate_secret(text, int),
-  public.th_admin_set_status(text, text),
-  public.th_admin_reset(text, boolean),
-  public.th_admin_delete_team(text, uuid),
-  public.th_admin_change_password(text, text),
-  public.th_svc_team_from_token(text),
-  public.th_svc_route_state(),
-  public.th_svc_apply_routes(jsonb, boolean)
+  "public-hzs-treasure-hunt".th_signup(int),
+  "public-hzs-treasure-hunt".th_login(text),
+  "public-hzs-treasure-hunt".th_me(text),
+  "public-hzs-treasure-hunt".th_logout(text),
+  "public-hzs-treasure-hunt".th_scan(text, text),
+  "public-hzs-treasure-hunt".th_admin_check(text),
+  "public-hzs-treasure-hunt".th_admin_state(text),
+  "public-hzs-treasure-hunt".th_admin_save_checkpoint(text, int, text, text),
+  "public-hzs-treasure-hunt".th_admin_regenerate_secret(text, int),
+  "public-hzs-treasure-hunt".th_admin_set_status(text, text),
+  "public-hzs-treasure-hunt".th_admin_reset(text, boolean),
+  "public-hzs-treasure-hunt".th_admin_delete_team(text, uuid),
+  "public-hzs-treasure-hunt".th_admin_change_password(text, text),
+  "public-hzs-treasure-hunt".th_svc_team_from_token(text),
+  "public-hzs-treasure-hunt".th_svc_route_state(),
+  "public-hzs-treasure-hunt".th_svc_apply_routes(jsonb, boolean)
 from public, anon, authenticated;
 
 grant execute on function
-  public.th_signup(int),
-  public.th_login(text),
-  public.th_me(text),
-  public.th_logout(text),
-  public.th_scan(text, text),
-  public.th_admin_check(text),
-  public.th_admin_state(text),
-  public.th_admin_save_checkpoint(text, int, text, text),
-  public.th_admin_regenerate_secret(text, int),
-  public.th_admin_set_status(text, text),
-  public.th_admin_reset(text, boolean),
-  public.th_admin_delete_team(text, uuid),
-  public.th_admin_change_password(text, text)
-to anon, authenticated;
+  "public-hzs-treasure-hunt".th_signup(int),
+  "public-hzs-treasure-hunt".th_login(text),
+  "public-hzs-treasure-hunt".th_me(text),
+  "public-hzs-treasure-hunt".th_logout(text),
+  "public-hzs-treasure-hunt".th_scan(text, text),
+  "public-hzs-treasure-hunt".th_admin_check(text),
+  "public-hzs-treasure-hunt".th_admin_state(text),
+  "public-hzs-treasure-hunt".th_admin_save_checkpoint(text, int, text, text),
+  "public-hzs-treasure-hunt".th_admin_regenerate_secret(text, int),
+  "public-hzs-treasure-hunt".th_admin_set_status(text, text),
+  "public-hzs-treasure-hunt".th_admin_reset(text, boolean),
+  "public-hzs-treasure-hunt".th_admin_delete_team(text, uuid),
+  "public-hzs-treasure-hunt".th_admin_change_password(text, text)
+to anon, authenticated, service_role;
 
 grant execute on function
-  public.th_svc_team_from_token(text),
-  public.th_svc_route_state(),
-  public.th_svc_apply_routes(jsonb, boolean)
+  "public-hzs-treasure-hunt".th_svc_team_from_token(text),
+  "public-hzs-treasure-hunt".th_svc_route_state(),
+  "public-hzs-treasure-hunt".th_svc_apply_routes(jsonb, boolean)
 to service_role;
 
 -- ---------------------------------------------------------------------------

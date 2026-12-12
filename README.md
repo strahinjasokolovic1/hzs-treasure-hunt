@@ -83,14 +83,20 @@ npx supabase db push                                         # tabele, funkcije,
 npx supabase functions deploy th-routes --no-verify-jwt      # nasumične rute
 ```
 
-Zatim u `.env.local` (ili u build okruženju) postavi `VITE_SUPABASE_URL` i `VITE_SUPABASE_PUBLISHABLE_KEY`
+Zatim u Dashboard-u projekta: **Project Settings → Data API → Exposed schemas** dodaj
+`public-hzs-treasure-hunt` (bez toga API ne vidi tabele i funkcije igre).
+
+U `.env.local` (ili u build okruženju) postavi `VITE_SUPABASE_URL` i `VITE_SUPABASE_PUBLISHABLE_KEY`
 iz Project Settings → API, i `npm run build`. Folder `dist/` se postavlja na bilo koji statički hosting
 (`HashRouter`, nema podešavanja ruta).
 
 Napomene:
 
-- Migracija pravi sve u šemi `public` sa prefiksom `th_` (javne tabele) i u šemi `th_private` (kodovi, rute,
-  hintovi, QR tajne, sesije). `th_private` nije izložena preko API-ja, pa se može dodati i u postojeći projekat.
+- Migracija ništa ne pravi u šemi `public`. Javne tabele (`th_game`, `th_teams`) i sve `th_*` funkcije su u šemi
+  **`public-hzs-treasure-hunt`** (izložena preko API-ja), a kodovi, rute, hintovi, QR tajne i sesije u šemi
+  `th_private` (nije izložena). Zato baza može da deli Supabase projekat sa drugim aplikacijama.
+- Ime šeme ima crtice, pa se u SQL-u piše pod navodnicima: `select * from "public-hzs-treasure-hunt".th_teams;`.
+  Aplikacija je bira u `src/lib/supabase.ts` (`DB_SCHEMA`), a edge funkcija zaglavljem `Content-Profile`.
 - Edge funkcija koristi `SUPABASE_URL` i `SUPABASE_SERVICE_ROLE_KEY` koje Supabase sam postavlja.
 - Odmah posle deploya promeni admin lozinku.
 
@@ -109,7 +115,7 @@ Napomene:
 
 ```text
 supabase/
-├── config.jsonc                       lokalni Supabase (th-routes bez JWT provere: admin lozinka / token tima)
+├── config.jsonc                       lokalni Supabase (izlozena sema public-hzs-treasure-hunt; th-routes bez JWT provere)
 ├── migrations/20261211120000_treasure_hunt.sql   sema, RLS, sve th_* funkcije, pocetni checkpointi
 └── functions/th-routes/               edge funkcija: start igre i rute za kasne timove
 src/

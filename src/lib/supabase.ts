@@ -7,8 +7,12 @@ export const isConfigured = Boolean(url && key);
 
 // Bez Supabase Auth: tim se prepoznaje svojim tokenom (vidi session.ts), a baza
 // dozvoljava samo citanje javnih tabela i pozive th_* funkcija.
+/** Sema u bazi sa tabelama i funkcijama igre (mora biti u "Exposed schemas" projekta). */
+export const DB_SCHEMA = 'public-hzs-treasure-hunt';
+
 export const supabase = createClient(url || 'http://localhost', key || 'missing-key', {
   auth: { persistSession: false, autoRefreshToken: false },
+  db: { schema: DB_SCHEMA },
 });
 
 export const FUNCTIONS_URL = `${url}/functions/v1`;
