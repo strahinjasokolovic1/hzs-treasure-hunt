@@ -309,10 +309,10 @@
 
 .cs-cell-sprite {
   position: absolute;
-  left: 50%;
+  // Centrirano bez transform-a: animacija cs-idle menja transform na izabranom polju.
+  left: 4%;
   bottom: -4%;
   width: 92%;
-  transform: translateX(-50%);
 }
 
 .cs-cell.is-cursor {

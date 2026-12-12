@@ -63,7 +63,7 @@ export const CHARACTERS: Character[] = [
   },
   {
     id: 2,
-    name: 'DUŠA',
+    name: 'KASPER',
     tagline: 'Prolazi kroz zidove (i kroz zadatke).',
     stats: { brzina: 9, snaga: 2, mozak: 6 },
     accent: '#C4F2B5',

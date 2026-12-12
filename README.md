@@ -7,7 +7,7 @@ Mobilna veb igra za treasure hunt na fakultetu, u dizajnu sajta [HZS 2026](https
 
 1. **Prijava tima.** Tim bira jednog od **10 likova** na ekranu u stilu Tekken / Mortal Kombat
    (veliki lik na sceni, mreža portreta, kursor `P1`). Ime se ne upisuje: svaki lik ima svoje ime
-   (ZOMBI, DUŠA, VAMPIR...) i **tim se zove kao lik koji je izabrao**. Lik koji je izabrao jedan tim je zauzet za
+   (ZOMBI, KASPER, VAMPIR...) i **tim se zove kao lik koji je izabrao**. Lik koji je izabrao jedan tim je zauzet za
    sve ostale (siv, precrtan), uživo na svim telefonima. Baza to garantuje jedinstvenim indeksom.
 2. **Pristupni kod.** Posle prijave tim dobija **4-cifreni kod**. Sa njim ostali članovi tima ulaze sa svojih
    telefona („Imam kod tima”) i nastavljaju gde je tim stao. Kod se uvek vidi u zaglavlju igre (dodir na `KOD`).
