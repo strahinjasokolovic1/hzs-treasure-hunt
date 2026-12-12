@@ -9,47 +9,7 @@
   max-width: 560px;
   min-height: 100dvh;
   margin-inline: auto;
-  padding: max(16px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom));
-}
-
-.cs-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  column-gap: 12px;
-}
-
-.cs-title {
-  margin: 0;
-  font-size: clamp(36px, 10vw, 52px);
-  font-weight: 400;
-  text-transform: uppercase;
-  color: $color-gold;
-  text-shadow:
-    0 3px 0 #b9862a,
-    0 6px 0 $color-black,
-    3px 0 0 $color-black,
-    -3px 0 0 $color-black;
-  font-style: italic;
-  white-space: nowrap;
-}
-
-.cs-player {
-  max-width: 100%;
-  overflow: hidden;
-  font-size: 22px;
-  color: $color-white;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-
-  b {
-    font-weight: 400;
-    padding: 0 6px 2px;
-    color: $color-dark-purple;
-    background: $color-red;
-    box-shadow: inset 0 0 0 2px $color-black;
-  }
+  padding: max(40px, calc(env(safe-area-inset-top) + 24px)) 14px max(16px, env(safe-area-inset-bottom));
 }
 
 // ---------- Scena ----------

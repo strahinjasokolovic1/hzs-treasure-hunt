@@ -84,13 +84,6 @@ export function CharacterSelect({ taken, onBack, onConfirm }: Props) {
       className={`cs ${locked ? 'cs--locked' : ''}`}
       style={{ '--accent': current.accent } as React.CSSProperties}
     >
-      <header className="cs-head">
-        <h2 className="cs-title">Izaberi lika</h2>
-        <span className="cs-player">
-          <b>P1</b> Lik je i ime vašeg tima
-        </span>
-      </header>
-
       <section className={`cs-stage ${isTaken ? 'cs-stage--taken' : ''}`} aria-live="polite">
         <div className="cs-stage-lines" aria-hidden="true" />
         <div className="cs-stage-figure" key={`f${animKey}`}>

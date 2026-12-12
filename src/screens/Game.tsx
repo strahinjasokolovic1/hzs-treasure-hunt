@@ -299,7 +299,6 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
                   </span>
                 </div>
               </div>
-              <p className="gm-sheet-note">Ostali članovi tima ulaze ovim kodom na „Imam kod tima”.</p>
               <div className="gm-sheet-actions">
                 <PixelButton
                   variant="ghost"

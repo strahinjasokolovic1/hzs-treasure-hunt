@@ -543,14 +543,8 @@
   letter-spacing: 0.1em;
 }
 
-.gm-sheet-note {
-  margin: 12px 0;
-  font-size: 19px;
-  color: $color-white;
-  opacity: 0.85;
-}
-
 .gm-sheet-actions {
+  margin-top: 18px;
   display: flex;
   flex-direction: column;
   gap: 10px;
