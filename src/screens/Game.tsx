@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { characterById, teamName } from '@/characters/characters';
 import { Sprite } from '@/characters/Sprite';
 import { PixelButton, PixelPanel, SlimeTitle, Spinner } from '@/components/Pixel';
-import { me as fetchMe, logout, requestRoute, scan } from '@/lib/api';
+import { me as fetchMe, logout, requestRoute, scan, submitPhoto } from '@/lib/api';
 import { messageFor, toApiError } from '@/lib/errors';
+import { composePhoto } from '@/lib/photo';
 import { decodeQrFromFile } from '@/lib/qr';
 import type { StoredSession } from '@/lib/session';
 import { isMuted, setMuted, sfx } from '@/lib/sound';
@@ -24,8 +25,17 @@ type ScanState =
   | { kind: 'reading' }
   | { kind: 'checking' }
   | { kind: 'manual'; error?: string }
-  | { kind: 'success'; step: number; finished: boolean; hint?: Hint }
-  | { kind: 'error'; message: string; decoded?: boolean };
+  | { kind: 'success'; step: number; finished: boolean; hint?: Hint; photo?: boolean }
+  | { kind: 'error'; message: string; decoded?: boolean }
+  // Foto-checkpoint: QR je tacan, checkpoint se zavrsava tek fotkom.
+  | { kind: 'photo-task'; step: number; task: string }
+  | { kind: 'composing' }
+  | { kind: 'photo-preview'; step: number; url: string; base64: string }
+  | { kind: 'uploading'; url: string }
+  | { kind: 'photo-error'; message: string };
+
+// Fotka iz galerije starija od ovoga se ne prihvata: slika se pravi na checkpointu.
+const PHOTO_MAX_AGE_MS = 10 * 60 * 1000;
 
 export function Game({ session, teams, game, online, onLogout }: Props) {
   const [me, setMe] = useState<Me | null>(null);
@@ -34,6 +44,7 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
   const [showCode, setShowCode] = useState(false);
   const [muted, setMutedState] = useState(isMuted());
   const fileRef = useRef<HTMLInputElement>(null);
+  const photoRef = useRef<HTMLInputElement>(null);
   const routeRequested = useRef(false);
 
   const liveMe = teams?.find((t) => t.id === session.teamId);
@@ -74,6 +85,14 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
   const currentHint = hints.find((h) => h.step === progress + 1);
   const previousHints = hints.filter((h) => h.step <= progress).reverse();
   const finished = progress >= TOTAL_CHECKPOINTS;
+  const photoTask = me?.photo ?? null;
+
+  // Pregled fotke je blob URL (isti dok traje slanje); oslobadja se kad se pregled zatvori.
+  const previewUrl = scanState.kind === 'photo-preview' || scanState.kind === 'uploading' ? scanState.url : null;
+  useEffect(() => {
+    if (!previewUrl) return;
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
 
   const ranking = useMemo(
     () =>
@@ -93,7 +112,11 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
     setScanState({ kind: 'checking' });
     try {
       const res = await scan(session.token, payload);
-      if (res.ok) {
+      if (res.ok && res.photo_required) {
+        sfx.success();
+        setMe((m) => (m ? { ...m, photo: { step: res.step, task: res.task } } : m));
+        setScanState({ kind: 'photo-task', step: res.step, task: res.task });
+      } else if (res.ok) {
         if (res.finished) sfx.fanfare();
         else sfx.success();
         setMe((m) => (m ? { ...m, team: res.team, hints: res.hints } : m));
@@ -135,6 +158,58 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
     if (fileRef.current) {
       fileRef.current.value = '';
       fileRef.current.click();
+    }
+  };
+
+  const openPhotoCamera = () => {
+    if (photoRef.current) {
+      photoRef.current.value = '';
+      photoRef.current.click();
+    }
+  };
+
+  const onTeamPhoto = async (file: File | undefined) => {
+    if (!file || !photoTask || !team) return;
+    if (file.lastModified && Date.now() - file.lastModified > PHOTO_MAX_AGE_MS) {
+      sfx.error();
+      setScanState({ kind: 'photo-error', message: messageFor('photo_not_fresh') });
+      return;
+    }
+    setScanState({ kind: 'composing' });
+    try {
+      const photo = await composePhoto(file, { teamName: teamName(team.character_id), step: photoTask.step });
+      setScanState({ kind: 'photo-preview', step: photoTask.step, url: URL.createObjectURL(photo.blob), base64: photo.base64 });
+    } catch {
+      sfx.error();
+      setScanState({ kind: 'photo-error', message: 'Fotka nije mogla da se obradi. Slikajte ponovo.' });
+    }
+  };
+
+  const sendPhoto = async (url: string, base64: string) => {
+    setScanState({ kind: 'uploading', url });
+    try {
+      const res = await submitPhoto(session.token, base64);
+      if (res.ok) {
+        if (res.finished) sfx.fanfare();
+        else sfx.success();
+        setMe((m) => (m ? { ...m, team: res.team, hints: res.hints, photo: null } : m));
+        setScanState({
+          kind: 'success',
+          step: res.step,
+          finished: res.finished,
+          hint: res.hints.find((h) => h.step === res.step + 1),
+          photo: true,
+        });
+      } else {
+        sfx.error();
+        if (res.error === 'no_photo_pending') void refreshMe();
+        setScanState({ kind: 'photo-error', message: messageFor(res.error) });
+      }
+    } catch (e) {
+      sfx.error();
+      const err = toApiError(e);
+      if (err.code === 'invalid_session') return onLogout();
+      setScanState({ kind: 'photo-error', message: err.message });
     }
   };
 
@@ -213,7 +288,21 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
             </PixelPanel>
           )}
 
-          {status === 'running' && !finished && (
+          {status === 'running' && !finished && photoTask && (
+            <>
+              <PixelPanel tone="purple" className="gm-photo-task">
+                <span className="gm-photo-label">Checkpoint #{photoTask.step} pronađen!</span>
+                <p className="gm-photo-intro">Još samo obavezna fotka:</p>
+                <p className="gm-photo-text">{photoTask.task}</p>
+              </PixelPanel>
+              <PixelButton size="lg" variant="green" className="gm-scan-btn" onClick={openPhotoCamera}>
+                <span className="gm-photo-icon" aria-hidden="true" />
+                Slikaj fotku
+              </PixelButton>
+            </>
+          )}
+
+          {status === 'running' && !finished && !photoTask && (
             <>
               {currentHint ? (
                 <PixelPanel tone="green" className="gm-hint">
@@ -271,6 +360,14 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
         hidden
         onChange={(e) => void onPhoto(e.target.files?.[0])}
       />
+      <input
+        ref={photoRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        hidden
+        onChange={(e) => void onTeamPhoto(e.target.files?.[0])}
+      />
 
       {scanState.kind !== 'idle' && (
         <ScanOverlay
@@ -279,6 +376,8 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
           onRetry={openCamera}
           onManual={() => setScanState({ kind: 'manual' })}
           onManualSubmit={(code) => void submitPayload(code, true)}
+          onPhoto={openPhotoCamera}
+          onSendPhoto={(url, base64) => void sendPhoto(url, base64)}
         />
       )}
 
@@ -335,12 +434,16 @@ function ScanOverlay({
   onRetry,
   onManual,
   onManualSubmit,
+  onPhoto,
+  onSendPhoto,
 }: {
   state: ScanState;
   onClose: () => void;
   onRetry: () => void;
   onManual: () => void;
   onManualSubmit: (code: string) => void;
+  onPhoto: () => void;
+  onSendPhoto: (url: string, base64: string) => void;
 }) {
   const [manual, setManual] = useState('');
 
@@ -355,6 +458,67 @@ function ScanOverlay({
         </div>
       )}
 
+      {state.kind === 'photo-task' && (
+        <PixelPanel tone="purple" className="gm-overlay-box gm-photo-box">
+          <SlimeTitle as="h2" className="gm-photo-title">
+            Pronađen!
+          </SlimeTitle>
+          <p>
+            Checkpoint #{state.step} je foto-checkpoint. Da biste dobili sledeći hint, slikajte fotku:
+          </p>
+          <p className="gm-success-hint">{state.task}</p>
+          <div className="gm-overlay-actions">
+            <PixelButton variant="green" onClick={onPhoto}>
+              Slikaj fotku
+            </PixelButton>
+            <PixelButton variant="ghost" onClick={onClose}>
+              Kasnije
+            </PixelButton>
+          </div>
+        </PixelPanel>
+      )}
+
+      {state.kind === 'composing' && (
+        <div className="gm-overlay-box">
+          <Spinner label="Pripremam fotku..." />
+        </div>
+      )}
+
+      {(state.kind === 'photo-preview' || state.kind === 'uploading') && (
+        <PixelPanel tone="dark" className="gm-overlay-box gm-photo-preview">
+          <img src={state.url} alt="Vaša fotka sa HZS okvirom" />
+          {state.kind === 'uploading' ? (
+            <Spinner label="Šaljem fotku..." />
+          ) : (
+            <div className="gm-overlay-actions">
+              <PixelButton variant="green" onClick={() => onSendPhoto(state.url, state.base64)}>
+                Pošalji
+              </PixelButton>
+              <PixelButton variant="ghost" onClick={onPhoto}>
+                Slikaj ponovo
+              </PixelButton>
+            </div>
+          )}
+        </PixelPanel>
+      )}
+
+      {state.kind === 'photo-error' && (
+        <PixelPanel tone="dark" className="gm-overlay-box gm-error">
+          <SlimeTitle as="h2" className="gm-error-title">
+            Ups!
+          </SlimeTitle>
+          <p>{state.message}</p>
+          <div className="gm-overlay-actions">
+            <PixelButton variant="green" onClick={onPhoto}>
+              Slikaj ponovo
+            </PixelButton>
+            <PixelButton variant="ghost" onClick={onClose}>
+              Zatvori
+            </PixelButton>
+          </div>
+        </PixelPanel>
+      )}
+
       {state.kind === 'success' && (
         <PixelPanel tone="green" className="gm-overlay-box gm-success">
           <span className="gm-success-burst" aria-hidden="true" />
@@ -362,10 +526,12 @@ function ScanOverlay({
             {state.finished ? 'Blago!' : `Checkpoint ${state.step}/${TOTAL_CHECKPOINTS}`}
           </SlimeTitle>
           {state.finished ? (
-            <p>Pronašli ste svih pet checkpointa! Brzo do organizatora!</p>
+            <p>
+              {state.photo && 'Fotka je sačuvana. '}Pronašli ste svih pet checkpointa! Brzo do organizatora!
+            </p>
           ) : (
             <>
-              <p>Bravo! Novi hint je otključan:</p>
+              <p>{state.photo ? 'Fotka je sačuvana! Novi hint je otključan:' : 'Bravo! Novi hint je otključan:'}</p>
               {state.hint && <p className="gm-success-hint">{state.hint.text}</p>}
             </>
           )}

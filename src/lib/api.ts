@@ -1,6 +1,6 @@
 import { ApiError, toApiError } from './errors';
 import { FUNCTIONS_URL, PUBLISHABLE_KEY, supabase } from './supabase';
-import type { AuthResult, Game, Me, PublicTeam, ScanResult } from './types';
+import type { AuthResult, Game, Me, PhotoResult, PublicTeam, ScanResult } from './types';
 
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   let res;
@@ -48,6 +48,10 @@ export const logout = (token: string) => rpc<void>('th_logout', { p_token: token
 export const scan = (token: string, payload: string) =>
   rpc<ScanResult>('th_scan', { p_token: token, p_payload: payload });
 
+/** Fotka sa foto-checkpointa (JPEG kao base64); cuva se u bazi. */
+export const submitPhoto = (token: string, base64: string) =>
+  rpc<PhotoResult>('th_submit_photo', { p_token: token, p_image: base64 });
+
 // ---------- Edge funkcija th-routes (nasumicne rute) ----------
 
 async function routesFn(body: Record<string, unknown>): Promise<{ ok?: boolean; assigned?: number; error?: string }> {
@@ -82,22 +86,29 @@ export type AdminTeam = PublicTeam & {
   route: number[] | null;
   last_seen_at: string | null;
   devices: number;
+  /** Tim je skenirao QR foto-checkpointa i jos nije poslao fotku. */
+  photo_pending: boolean;
 };
 
-export type AdminCheckpoint = { id: number; name: string; hint: string; qr_secret: string };
+export type AdminCheckpoint = { id: number; name: string; hint: string; qr_secret: string; photo_task: string | null };
+
+export type AdminPhoto = { id: number; character_id: number; checkpoint_id: number; created_at: string; size: number };
 
 export type AdminState = {
   game: Game;
   teams: AdminTeam[];
   checkpoints: AdminCheckpoint[];
   scans: { created_at: string; result: string; checkpoint_id: number | null; character_id: number }[];
+  photos: AdminPhoto[];
 };
 
 export const admin = {
   check: (pw: string) => rpc<boolean>('th_admin_check', { p_password: pw }),
   state: (pw: string) => rpc<AdminState>('th_admin_state', { p_password: pw }),
-  saveCheckpoint: (pw: string, id: number, name: string, hint: string) =>
-    rpc<void>('th_admin_save_checkpoint', { p_password: pw, p_id: id, p_name: name, p_hint: hint }),
+  saveCheckpoint: (pw: string, id: number, name: string, hint: string, photoTask: string | null) =>
+    rpc<void>('th_admin_save_checkpoint', { p_password: pw, p_id: id, p_name: name, p_hint: hint, p_photo_task: photoTask }),
+  photo: (pw: string, id: number) => rpc<{ id: number; mime: string; data: string }>('th_admin_photo', { p_password: pw, p_id: id }),
+  deletePhoto: (pw: string, id: number) => rpc<void>('th_admin_delete_photo', { p_password: pw, p_id: id }),
   regenerateSecret: (pw: string, id: number) => rpc<string>('th_admin_regenerate_secret', { p_password: pw, p_id: id }),
   setStatus: (pw: string, status: 'running' | 'finished') =>
     rpc<void>('th_admin_set_status', { p_password: pw, p_status: status }),

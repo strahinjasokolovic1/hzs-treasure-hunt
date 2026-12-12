@@ -6,7 +6,7 @@
 type Detector = { detect(source: ImageBitmapSource): Promise<{ rawValue: string }[]> };
 type DetectorCtor = new (opts: { formats: string[] }) => Detector;
 
-async function loadBitmap(file: Blob): Promise<ImageBitmap | HTMLImageElement> {
+export async function loadBitmap(file: Blob): Promise<ImageBitmap | HTMLImageElement> {
   if ('createImageBitmap' in window) {
     try {
       return await createImageBitmap(file, { imageOrientation: 'from-image' } as ImageBitmapOptions);

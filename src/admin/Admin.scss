@@ -335,6 +335,10 @@
   .is-bad em {
     color: $color-red;
   }
+
+  .is-wait em {
+    color: $color-gold;
+  }
 }
 
 .adm-inline {
@@ -345,4 +349,94 @@
 .adm-map .tmap {
   max-width: 480px;
   margin-inline: auto;
+}
+
+// ---------- Foto-checkpoint ----------
+
+.adm-route i.photo {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 8px;
+    height: 8px;
+    background: $color-gold;
+    box-shadow: 0 0 0 2px $color-black;
+  }
+}
+
+.adm-pending {
+  display: block;
+  color: $color-gold;
+}
+
+.adm-cp-photo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 20px;
+  color: $color-gold;
+  cursor: pointer;
+
+  input {
+    width: 20px;
+    height: 20px;
+    accent-color: $color-green;
+  }
+}
+
+.adm-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.adm-photo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 8px;
+  background: rgba($color-dark-purple, 0.8);
+  box-shadow: inset 0 0 0 2px $color-purple;
+
+  figcaption {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 18px;
+  }
+
+  b {
+    font-weight: 400;
+    color: $color-green;
+  }
+}
+
+.adm-photo-img {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  background: $color-black;
+
+  a,
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  img {
+    object-fit: cover;
+  }
+}
+
+.adm-photo-actions {
+  display: flex;
+  gap: 12px;
 }

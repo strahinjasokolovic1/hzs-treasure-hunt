@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { characterById, teamName } from '@/characters/characters';
 import { Sprite } from '@/characters/Sprite';
 import { PixelButton, PixelPanel, SlimeTitle, Spinner } from '@/components/Pixel';
-import { admin, adminStart, type AdminCheckpoint, type AdminState } from '@/lib/api';
+import { admin, adminStart, type AdminCheckpoint, type AdminPhoto, type AdminState } from '@/lib/api';
 import { messageFor, toApiError } from '@/lib/errors';
 import { TOTAL_CHECKPOINTS } from '@/lib/types';
 import { useLive } from '@/lib/useLive';
@@ -19,6 +19,8 @@ const RESULT_LABEL: Record<string, string> = {
   wrong_checkpoint: 'pogrešan redosled',
   already_scanned: 'već skeniran',
   unknown_code: 'nepoznat kod',
+  photo_pending: 'pronađen, čeka fotku',
+  photo: 'fotka poslata',
 };
 
 const time = (iso: string | null) =>
@@ -137,7 +139,7 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
     );
   }
 
-  const { game, teams, checkpoints, scans } = state;
+  const { game, teams, checkpoints, scans, photos } = state;
 
   return (
     <main className="adm">
@@ -269,7 +271,14 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
                           {t.route ? (
                             <span className="adm-route">
                               {t.route.map((cp, i) => (
-                                <i key={i} className={i < t.progress ? 'done' : i === t.progress ? 'next' : ''} title={checkpoints.find((c) => c.id === cp)?.name}>
+                                <i
+                                  key={i}
+                                  className={[
+                                    i < t.progress ? 'done' : i === t.progress ? 'next' : '',
+                                    checkpoints.find((c) => c.id === cp)?.photo_task ? 'photo' : '',
+                                  ].join(' ')}
+                                  title={checkpoints.find((c) => c.id === cp)?.name}
+                                >
                                   {cp}
                                 </i>
                               ))}
@@ -282,7 +291,10 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
                           {t.finished_at ? (
                             <b className="adm-done">★ {time(t.finished_at)}</b>
                           ) : (
-                            `${t.progress}/${TOTAL_CHECKPOINTS}`
+                            <>
+                              {t.progress}/{TOTAL_CHECKPOINTS}
+                              {t.photo_pending && <small className="adm-pending">čeka fotku</small>}
+                            </>
                           )}
                         </td>
                         <td className="adm-muted">
@@ -317,13 +329,19 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
               Hint checkpointa vodi <b>do</b> tog checkpointa. Tim dobija hint za svoj prvi checkpoint na startu, a
               posle svakog skeniranja hint za sledeći po svom redosledu.
             </p>
+            <p className="adm-muted">
+              <b>Foto-checkpoint:</b> posle skeniranja QR koda tim mora da se slika kamerom iz aplikacije (sa HZS
+              okvirom); tek kad pošalje fotku dobija checkpoint i sledeći hint.
+            </p>
             <div className="adm-cps">
               {checkpoints.map((cp) => (
                 <CheckpointEditor
                   key={cp.id}
                   cp={cp}
                   disabled={!!busy}
-                  onSave={(name, hint) => run('cp', () => admin.saveCheckpoint(password, cp.id, name, hint), `Checkpoint ${cp.id} je sačuvan.`)}
+                  onSave={(name, hint, photoTask) =>
+                    run('cp', () => admin.saveCheckpoint(password, cp.id, name, hint, photoTask), `Checkpoint ${cp.id} je sačuvan.`)
+                  }
                   onRegenerate={() =>
                     window.confirm('Nova tajna znači da stari odštampani QR kod više ne važi. Nastaviti?') &&
                     run('secret', () => admin.regenerateSecret(password, cp.id), `Checkpoint ${cp.id} ima novi QR kod. Odštampajte ga ponovo.`)
@@ -340,7 +358,7 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
             ) : (
               <ul className="adm-log">
                 {scans.map((s, i) => (
-                  <li key={i} className={s.result === 'ok' ? 'is-ok' : 'is-bad'}>
+                  <li key={i} className={s.result === 'ok' || s.result === 'photo' ? 'is-ok' : s.result === 'photo_pending' ? 'is-wait' : 'is-bad'}>
                     <span>{time(s.created_at)}</span>
                     <b>{teamName(s.character_id)}</b>
                     <span>{s.checkpoint_id ? `CP ${s.checkpoint_id}` : '–'}</span>
@@ -348,6 +366,28 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
                   </li>
                 ))}
               </ul>
+            )}
+          </PixelPanel>
+
+          <PixelPanel tone="dark" className="adm-card">
+            <h2>Fotke timova ({photos.length})</h2>
+            {photos.length === 0 ? (
+              <p className="adm-muted">Još nema fotki sa foto-checkpointa.</p>
+            ) : (
+              <div className="adm-photos">
+                {photos.map((p) => (
+                  <PhotoCard
+                    key={p.id}
+                    photo={p}
+                    password={password}
+                    disabled={!!busy}
+                    onDelete={() =>
+                      window.confirm(`Obrisati fotku tima ${teamName(p.character_id)}? Napredak tima se ne menja.`) &&
+                      run('photo', () => admin.deletePhoto(password, p.id), 'Fotka je obrisana.')
+                    }
+                  />
+                ))}
+              </div>
             )}
           </PixelPanel>
 
@@ -366,19 +406,22 @@ function CheckpointEditor({
 }: {
   cp: AdminCheckpoint;
   disabled: boolean;
-  onSave: (name: string, hint: string) => void;
+  onSave: (name: string, hint: string, photoTask: string | null) => void;
   onRegenerate: () => void;
 }) {
   const [name, setName] = useState(cp.name);
   const [hint, setHint] = useState(cp.hint);
-  const dirty = name !== cp.name || hint !== cp.hint;
+  const [photoOn, setPhotoOn] = useState(cp.photo_task !== null);
+  const [photoTask, setPhotoTask] = useState(cp.photo_task ?? '');
+  const savedTask = photoOn ? photoTask.trim() : null;
+  const dirty = name !== cp.name || hint !== cp.hint || savedTask !== cp.photo_task;
 
   return (
     <form
       className="adm-cp"
       onSubmit={(e) => {
         e.preventDefault();
-        onSave(name, hint);
+        onSave(name, hint, savedTask);
       }}
     >
       <div className="adm-cp-head">
@@ -393,6 +436,20 @@ function CheckpointEditor({
         aria-label={`Hint za checkpoint ${cp.id}`}
         placeholder="Hint koji vodi do ovog checkpointa"
       />
+      <label className="adm-cp-photo">
+        <input type="checkbox" checked={photoOn} onChange={(e) => setPhotoOn(e.target.checked)} />
+        Foto-checkpoint (obavezna fotka posle skeniranja)
+      </label>
+      {photoOn && (
+        <textarea
+          className="adm-input"
+          rows={2}
+          value={photoTask}
+          onChange={(e) => setPhotoTask(e.target.value)}
+          aria-label={`Zadatak za fotku na checkpointu ${cp.id}`}
+          placeholder="Šta tim treba da slika, npr. ceo tim ispred ulaza"
+        />
+      )}
       <div className="adm-cp-foot">
         <span className="adm-muted">
           QR: <code>{cp.qr_secret}</code>
@@ -400,11 +457,91 @@ function CheckpointEditor({
         <button type="button" className="adm-link" onClick={onRegenerate} disabled={disabled}>
           Novi QR
         </button>
-        <PixelButton type="submit" disabled={disabled || !dirty || !name.trim() || !hint.trim()}>
+        <PixelButton type="submit" disabled={disabled || !dirty || !name.trim() || !hint.trim() || savedTask === ''}>
           Sačuvaj
         </PixelButton>
       </div>
     </form>
+  );
+}
+
+/** Fotka tima: ucitava se tek kad se kartica pojavi na ekranu (fotke su velike). */
+function PhotoCard({
+  photo,
+  password,
+  disabled,
+  onDelete,
+}: {
+  photo: AdminPhoto;
+  password: string;
+  disabled: boolean;
+  onDelete: () => void;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let objectUrl: string | null = null;
+    let cancelled = false;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        observer.disconnect();
+        admin
+          .photo(password, photo.id)
+          .then(async (p) => {
+            const blob = await (await fetch(`data:${p.mime};base64,${p.data}`)).blob();
+            if (cancelled) return;
+            objectUrl = URL.createObjectURL(blob);
+            setUrl(objectUrl);
+          })
+          .catch(() => !cancelled && setFailed(true));
+      },
+      { rootMargin: '200px' },
+    );
+    observer.observe(el);
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [password, photo.id]);
+
+  const fileName = `hzs-th-${teamName(photo.character_id).toLowerCase()}-cp${photo.checkpoint_id}-${photo.id}.jpg`;
+
+  return (
+    <figure className="adm-photo" ref={ref}>
+      <div className="adm-photo-img">
+        {url ? (
+          <a href={url} target="_blank" rel="noreferrer">
+            <img src={url} alt={`Fotka tima ${teamName(photo.character_id)}`} />
+          </a>
+        ) : failed ? (
+          <span className="adm-muted">Greška pri učitavanju</span>
+        ) : (
+          <Spinner />
+        )}
+      </div>
+      <figcaption>
+        <b>{teamName(photo.character_id)}</b>
+        <span className="adm-muted">
+          CP {photo.checkpoint_id} · {time(photo.created_at)} · {Math.round(photo.size / 1024)} KB
+        </span>
+        <span className="adm-photo-actions">
+          {url && (
+            <a className="adm-link" href={url} download={fileName}>
+              Preuzmi
+            </a>
+          )}
+          <button type="button" className="adm-link" onClick={onDelete} disabled={disabled}>
+            Obriši
+          </button>
+        </span>
+      </figcaption>
+    </figure>
   );
 }
 
