@@ -760,6 +760,8 @@ insert into th_private.checkpoints (id, name, hint, qr_secret)
 select i, 'Checkpoint ' || i, 'Hint za checkpoint ' || i || ' (izmeni u admin panelu).', th_private.random_secret()
   from generate_series(1, 5) as i;
 
--- Privremena lozinka: promeni je odmah u admin panelu (Podesavanja -> Nova lozinka).
+-- Admin lozinka se ne cuva u repou: ovde se upisuje nasumicna koju niko ne zna.
+-- Posle prve migracije postavi svoju (Supabase SQL Editor):
+--   update th_private.settings set admin_password_hash = extensions.crypt('<nova lozinka>', extensions.gen_salt('bf')) where id;
 insert into th_private.settings (admin_password_hash)
-values (extensions.crypt('hzs-admin-2026', extensions.gen_salt('bf')));
+values (extensions.crypt(encode(extensions.gen_random_bytes(32), 'hex'), extensions.gen_salt('bf')));
