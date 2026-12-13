@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { CHARACTERS, characterById } from "@/characters/characters";
 import { Sprite } from "@/characters/Sprite";
 import {
@@ -123,8 +124,34 @@ export function Onboarding({ teams, game, onAuthenticated }: Props) {
         </div>
       </div>
 
-      <img className="ob-graveyard" src={groblje} alt="" />
+      <div className="ob-graveyard">
+        <img src={groblje} alt="" />
+        <SecretCross />
+      </div>
     </main>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+/** Skriveni ulaz u admin: 5 brzih klikova na krst u groblju (lozinka se i dalje trazi). */
+function SecretCross() {
+  const navigate = useNavigate();
+  const taps = useRef({ count: 0, last: 0 });
+
+  return (
+    <button
+      type="button"
+      className="ob-secret"
+      tabIndex={-1}
+      aria-hidden="true"
+      onClick={(e) => {
+        const t = taps.current;
+        t.count = e.timeStamp - t.last < 700 ? t.count + 1 : 1;
+        t.last = e.timeStamp;
+        if (t.count === 5) void navigate("/admin");
+      }}
+    />
   );
 }
 

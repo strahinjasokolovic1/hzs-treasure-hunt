@@ -125,10 +125,31 @@
 }
 
 .ob-graveyard {
-  display: block;
+  position: relative;
   width: calc(100% + 40px);
   margin-inline: -20px;
   margin-top: 16px;
+
+  img {
+    display: block;
+    width: 100%;
+  }
+}
+
+// Nevidljiva zona preko krsta na slici (polozaj u procentima slike 384x128).
+.ob-secret {
+  position: absolute;
+  left: 55.6%;
+  top: 29%;
+  width: 56px;
+  height: 64px;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: default;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 // ---------- Forma (ime, kod) ----------
