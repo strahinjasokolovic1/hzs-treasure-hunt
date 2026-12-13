@@ -48,17 +48,14 @@ export const logout = (token: string) => rpc<void>('th_logout', { p_token: token
 export const scan = (token: string, payload: string) =>
   rpc<ScanResult>('th_scan', { p_token: token, p_payload: payload });
 
-/** Fotka za foto-checkpoint (JPEG kao base64); cuva se u bazi i zavrsava korak. */
-export const submitPhoto = (token: string, base64: string) =>
-  rpc<PhotoResult>('th_submit_photo', { p_token: token, p_image: base64 });
 
 /** Slika uz otkljucan hint (korak `step` u redosledu tima). */
 export const hintImage = (token: string, step: number) =>
   rpc<{ mime: string; data: string }>('th_hint_image', { p_token: token, p_step: step });
 
-// ---------- Edge funkcija th-routes (nasumicne rute) ----------
+// ---------- Edge funkcija th-routes (nasumicne rute, fotke u Storage-u) ----------
 
-async function routesFn(body: Record<string, unknown>): Promise<{ ok?: boolean; assigned?: number; error?: string }> {
+async function routesFn<T = { ok?: boolean; assigned?: number; error?: string }>(body: Record<string, unknown>): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${FUNCTIONS_URL}/th-routes`, {
@@ -73,9 +70,18 @@ async function routesFn(body: Record<string, unknown>): Promise<{ ok?: boolean; 
     throw new ApiError('network');
   }
   const data = await res.json().catch(() => ({}));
+  // { ok: false, error } je odgovor igre (npr. pogresan korak), ne greska veze.
+  if (data.ok === false) return data as T;
   if (!res.ok || data.error) throw new ApiError(data.error ?? 'network');
-  return data;
+  return data as T;
 }
+
+/**
+ * Fotka sa checkpointa (JPEG kao base64): cuva se u Supabase Storage (bucket treasure-hunt, folder cpN)
+ * i otkljucava skeniranje QR koda tog checkpointa.
+ */
+export const uploadPhoto = (token: string, base64: string) =>
+  routesFn<PhotoResult>({ action: 'photo', token, image: base64 });
 
 /** Tim koji se prijavio posle pocetka igre trazi svoju rutu. */
 export const requestRoute = (token: string) => routesFn({ action: 'assign', token });
@@ -94,7 +100,7 @@ export type AdminTeam = PublicTeam & {
 
 export type AdminCheckpoint = { id: number; name: string; hint: string; qr_secret: string; photo: boolean; has_image?: boolean };
 
-export type AdminPhoto = { id: number; character_id: number; checkpoint_id: number; created_at: string; size: number };
+export type AdminPhoto = { id: number; character_id: number; checkpoint_id: number; created_at: string; size: number; path?: string | null };
 
 export type AdminState = {
   game: Game;
@@ -109,8 +115,9 @@ export const admin = {
   state: (pw: string) => rpc<AdminState>('th_admin_state', { p_password: pw }),
   saveCheckpoint: (pw: string, id: number, name: string, hint: string, photo: boolean) =>
     rpc<void>('th_admin_save_checkpoint', { p_password: pw, p_id: id, p_name: name, p_hint: hint, p_photo: photo }),
-  photo: (pw: string, id: number) => rpc<{ id: number; mime: string; data: string }>('th_admin_photo', { p_password: pw, p_id: id }),
-  deletePhoto: (pw: string, id: number) => rpc<void>('th_admin_delete_photo', { p_password: pw, p_id: id }),
+  /** Potpisan link do fotke u Storage-u (vazi 1 h). */
+  photoUrl: (pw: string, id: number) => routesFn<{ url: string }>({ action: 'admin_photo_url', password: pw, id }),
+  deletePhoto: (pw: string, id: number) => routesFn({ action: 'admin_delete_photo', password: pw, id }),
   hintImage: (pw: string, id: number) => rpc<{ mime: string; data: string }>('th_admin_hint_image', { p_password: pw, p_id: id }),
   /** base64 JPEG/PNG, ili null za brisanje slike. */
   setHintImage: (pw: string, id: number, image: string | null) =>

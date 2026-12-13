@@ -3,7 +3,7 @@ import { characterById, teamName } from '@/characters/characters';
 import { Sprite } from '@/characters/Sprite';
 import { HintImage } from '@/components/HintImage';
 import { PixelButton, PixelPanel, SlimeTitle, Spinner } from '@/components/Pixel';
-import { me as fetchMe, hintImage, logout, requestRoute, scan, submitPhoto } from '@/lib/api';
+import { me as fetchMe, hintImage, logout, requestRoute, scan, uploadPhoto } from '@/lib/api';
 import { messageFor, toApiError } from '@/lib/errors';
 import { composePhoto } from '@/lib/photo';
 import { decodeQrFromFile } from '@/lib/qr';
@@ -26,9 +26,11 @@ type ScanState =
   | { kind: 'reading' }
   | { kind: 'checking' }
   | { kind: 'manual'; error?: string }
-  | { kind: 'success'; step: number; finished: boolean; hint?: Hint; photo?: boolean }
+  | { kind: 'success'; step: number; finished: boolean; hint?: Hint }
+  // Fotka je sacuvana: sada se otkljucava skeniranje QR koda.
+  | { kind: 'photo-sent' }
   | { kind: 'error'; message: string; decoded?: boolean }
-  // Foto-checkpoint (bez QR koda): fotka iz kamere -> pregled -> slanje.
+  // Fotka sa checkpointa: fotka iz kamere -> pregled -> slanje (pa tek onda QR).
   | { kind: 'composing' }
   | { kind: 'photo-preview'; step: number; url: string; base64: string }
   | { kind: 'uploading'; url: string }
@@ -87,8 +89,8 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
   const currentHint = hints.find((h) => h.step === progress + 1);
   const previousHints = hints.filter((h) => h.step <= progress).reverse();
   const finished = progress >= TOTAL_CHECKPOINTS;
-  // Sledeci korak je foto-checkpoint: umesto QR koda tim salje fotku.
-  const photoTask = currentHint?.photo ? currentHint : null;
+  // Na svakom checkpointu prvo fotka, pa QR: dok fotka nije poslata, skeniranje se ne vidi.
+  const photoDone = !!me?.photo_done;
 
   // Pregled fotke je blob URL (isti dok traje slanje); oslobadja se kad se pregled zatvori.
   const previewUrl = scanState.kind === 'photo-preview' || scanState.kind === 'uploading' ? scanState.url : null;
@@ -127,6 +129,7 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
         });
       } else {
         sfx.error();
+        if (res.error === 'photo_required') void refreshMe();
         if (fromManual) setScanState({ kind: 'manual', error: messageFor(res.error) });
         else setScanState({ kind: 'error', message: messageFor(res.error), decoded: true });
       }
@@ -168,7 +171,7 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
   };
 
   const onTeamPhoto = async (file: File | undefined) => {
-    if (!file || !photoTask || !team) return;
+    if (!file || !currentHint || !team) return;
     if (file.lastModified && Date.now() - file.lastModified > PHOTO_MAX_AGE_MS) {
       sfx.error();
       setScanState({ kind: 'photo-error', message: messageFor('photo_not_fresh') });
@@ -176,8 +179,8 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
     }
     setScanState({ kind: 'composing' });
     try {
-      const photo = await composePhoto(file, { teamName: teamName(team.character_id), step: photoTask.step });
-      setScanState({ kind: 'photo-preview', step: photoTask.step, url: URL.createObjectURL(photo.blob), base64: photo.base64 });
+      const photo = await composePhoto(file, { teamName: teamName(team.character_id), step: currentHint.step });
+      setScanState({ kind: 'photo-preview', step: currentHint.step, url: URL.createObjectURL(photo.blob), base64: photo.base64 });
     } catch {
       sfx.error();
       setScanState({ kind: 'photo-error', message: 'Fotka nije mogla da se obradi. Slikajte ponovo.' });
@@ -187,21 +190,15 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
   const sendPhoto = async (url: string, base64: string) => {
     setScanState({ kind: 'uploading', url });
     try {
-      const res = await submitPhoto(session.token, base64);
+      const res = await uploadPhoto(session.token, base64);
       if (res.ok) {
-        if (res.finished) sfx.fanfare();
-        else sfx.success();
-        setMe((m) => (m ? { ...m, team: res.team, hints: res.hints } : m));
-        setScanState({
-          kind: 'success',
-          step: res.step,
-          finished: res.finished,
-          hint: res.hints.find((h) => h.step === res.step + 1),
-          photo: true,
-        });
+        sfx.success();
+        setMe((m) => (m ? { ...m, photo_done: true } : m));
+        setScanState({ kind: 'photo-sent' });
+        void refreshMe();
       } else {
         sfx.error();
-        if (res.error === 'not_photo_step') void refreshMe();
+        void refreshMe();
         setScanState({ kind: 'photo-error', message: messageFor(res.error) });
       }
     } catch (e) {
@@ -287,24 +284,7 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
             </PixelPanel>
           )}
 
-          {status === 'running' && !finished && photoTask && (
-            <>
-              <PixelPanel tone="purple" className="gm-photo-task">
-                <span className="gm-photo-label">Foto-zadatak #{photoTask.step}</span>
-                <p className="gm-photo-text">{photoTask.text}</p>
-                {photoTask.image && <HintPicture token={session.token} hint={photoTask} />}
-                <p className="gm-photo-intro">
-                  Kad stignete na lokaciju i uradite zadatak, slikajte se kamerom iz aplikacije. Ovaj checkpoint nema QR kod.
-                </p>
-              </PixelPanel>
-              <PixelButton size="lg" variant="green" className="gm-scan-btn" onClick={openPhotoCamera}>
-                <span className="gm-photo-icon" aria-hidden="true" />
-                Slikaj fotku
-              </PixelButton>
-            </>
-          )}
-
-          {status === 'running' && !finished && !photoTask && (
+          {status === 'running' && !finished && (
             <>
               {currentHint ? (
                 <PixelPanel tone="green" className="gm-hint">
@@ -318,13 +298,33 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
                 </PixelPanel>
               )}
 
-              <PixelButton size="lg" variant="green" className="gm-scan-btn" onClick={openCamera} disabled={!currentHint}>
-                <span className="gm-scan-icon" aria-hidden="true" />
-                Slikaj QR kod
-              </PixelButton>
-              <button type="button" className="gm-link" onClick={() => setScanState({ kind: 'manual' })} disabled={!currentHint}>
-                QR ne radi? Unesite kod ručno
-              </button>
+              {currentHint && !photoDone && (
+                <>
+                  <p className="gm-step-note">
+                    <b>Korak 1:</b> na lokaciji uradite zadatak i slikajte se kamerom iz aplikacije.
+                  </p>
+                  <PixelButton size="lg" variant="green" className="gm-scan-btn" onClick={openPhotoCamera}>
+                    <span className="gm-photo-icon" aria-hidden="true" />
+                    Slikaj fotku
+                  </PixelButton>
+                </>
+              )}
+
+              {currentHint && photoDone && (
+                <>
+                  <p className="gm-step-note">
+                    <span className="gm-step-done">✓ Fotka poslata.</span> <b>Korak 2:</b> skenirajte QR kod koji vam
+                    pokaže osoba na checkpointu.
+                  </p>
+                  <PixelButton size="lg" variant="green" className="gm-scan-btn" onClick={openCamera}>
+                    <span className="gm-scan-icon" aria-hidden="true" />
+                    Slikaj QR kod
+                  </PixelButton>
+                  <button type="button" className="gm-link" onClick={() => setScanState({ kind: 'manual' })}>
+                    QR ne radi? Unesite kod ručno
+                  </button>
+                </>
+              )}
             </>
           )}
 
@@ -345,7 +345,7 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
               <ol>
                 {previousHints.map((h) => (
                   <li key={h.step}>
-                    <b>#{h.step}</b> {h.photo && <em className="gm-history-photo">fotka</em>} {h.text}
+                    <b>#{h.step}</b> {h.text}
                   </li>
                 ))}
               </ol>
@@ -516,6 +516,24 @@ function ScanOverlay({
         </PixelPanel>
       )}
 
+      {state.kind === 'photo-sent' && (
+        <PixelPanel tone="green" className="gm-overlay-box gm-success">
+          <span className="gm-success-burst" aria-hidden="true" />
+          <SlimeTitle as="h2" className="gm-success-title">
+            Fotka je tu!
+          </SlimeTitle>
+          <p>Sada skenirajte QR kod koji vam pokaže osoba na checkpointu.</p>
+          <div className="gm-overlay-actions">
+            <PixelButton variant="green" onClick={onRetry}>
+              Slikaj QR kod
+            </PixelButton>
+            <PixelButton variant="ghost" onClick={onClose}>
+              Kasnije
+            </PixelButton>
+          </div>
+        </PixelPanel>
+      )}
+
       {state.kind === 'success' && (
         <PixelPanel tone="green" className="gm-overlay-box gm-success">
           <span className="gm-success-burst" aria-hidden="true" />
@@ -524,13 +542,12 @@ function ScanOverlay({
           </SlimeTitle>
           {state.finished ? (
             <p>
-              {state.photo && 'Fotka je sačuvana. '}Pronašli ste svih pet checkpointa! Brzo do organizatora!
+              Pronašli ste svih pet checkpointa! Brzo do organizatora!
             </p>
           ) : (
             <>
               <p>
-                {state.photo ? 'Fotka je sačuvana! ' : 'Bravo! '}
-                {state.hint?.photo ? 'Sledeći je foto-checkpoint:' : 'Novi hint je otključan:'}
+                Bravo! Novi hint je otključan:
               </p>
               {state.hint && <p className="gm-success-hint">{state.hint.text}</p>}
               {state.hint?.image && <HintPicture token={token} hint={state.hint} />}

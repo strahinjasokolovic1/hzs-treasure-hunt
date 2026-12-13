@@ -19,7 +19,6 @@ export type PublicTeam = {
 };
 
 /**
- * photo: foto-checkpoint (bez QR koda) - korak se zavrsava fotkom iz aplikacije.
  * image: uz hint ide slika (npr. rebus), ucitava se posebno (hintImage).
  */
 export type Hint = { step: number; text: string; photo?: boolean; image?: boolean };
@@ -29,6 +28,8 @@ export type Me = {
   code: string;
   has_route: boolean;
   hints: Hint[];
+  /** Tim je poslao fotku za checkpoint na koji sada ide: tek tada moze da skenira QR. */
+  photo_done?: boolean;
 };
 
 export type AuthResult = {
@@ -41,6 +42,6 @@ export type StepResult = { ok: true; step: number; finished: boolean; rank: numb
 
 export type ScanResult = StepResult | { ok: false; error: string };
 
-export type PhotoResult = ScanResult;
+export type PhotoResult = { ok: true; step: number } | { ok: false; error: string };
 
 export const TOTAL_CHECKPOINTS = 5;

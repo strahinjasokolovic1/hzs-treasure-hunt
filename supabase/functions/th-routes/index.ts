@@ -3,6 +3,10 @@
 // POST { action: "start", password }  -> admin pokrece igru: svaki tim bez rute dobija svoju rutu,
 //                                         igra prelazi u "running".
 // POST { action: "assign", token }    -> tim koji se prijavio posle pocetka igre dobija rutu.
+// POST { action: "photo", token, image } -> fotka tima (JPEG base64) za checkpoint na koji sada ide:
+//                                         cuva se u Storage bucket "treasure-hunt", folder cpN/.
+// POST { action: "admin_photo_url", password, id }   -> potpisan link do fotke (1 h), za admin panel.
+// POST { action: "admin_delete_photo", password, id } -> brise fotku iz Storage-a i iz baze.
 //
 // Baza pamti rute u th_private.team_secrets (jedinstven indeks: nijedna ruta se ne ponavlja).
 // Ako dva tima istovremeno dobiju istu rutu, baza odbije drugu i funkcija pokusa ponovo.
@@ -41,6 +45,75 @@ async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<{
   return res.ok ? { data: body as T } : { error: (body ?? { message: res.statusText }) as RpcError };
 }
 
+const BUCKET = 'treasure-hunt';
+// Telefon salje JPEG do 1600 px (oko 0.3-1 MB); vece se odbija.
+const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
+
+const storageHeaders = () => ({ apikey: serviceKey, Authorization: `Bearer ${serviceKey}` });
+
+async function isAdmin(password: string | undefined): Promise<boolean> {
+  const { error } = await rpc('th_admin_check', { p_password: password ?? '' });
+  return !error;
+}
+
+function decodeBase64(data: string): Uint8Array | null {
+  try {
+    const bin = atob(data.replace(/^data:[^,]*,/, '').replace(/\s/g, ''));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  } catch {
+    return null;
+  }
+}
+
+type PhotoTarget =
+  | { ok: true; team_id: string; character_id: number; step: number; checkpoint_id: number }
+  | { ok: false; error: string };
+
+/** Fotka tima -> Storage (cpN/...) + zapis u bazi; posle nje tim moze da skenira QR tog checkpointa. */
+async function savePhoto(token: string, image: string): Promise<Response> {
+  const { data: target, error } = await rpc<PhotoTarget>('th_svc_photo_target', { p_token: token });
+  if (error || !target) {
+    return error?.message === 'invalid_session' ? json({ error: 'invalid_session' }, 401) : json({ error: 'photo_failed' }, 500);
+  }
+  if (!target.ok) return json({ ok: false, error: target.error });
+
+  if (image.length > MAX_PHOTO_BYTES * 1.4) return json({ ok: false, error: 'photo_too_large' });
+  const bytes = decodeBase64(image);
+  // JPEG pocinje bajtovima FF D8 FF.
+  if (!bytes || bytes.length < 1024 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) {
+    return json({ ok: false, error: 'invalid_photo' });
+  }
+  if (bytes.length > MAX_PHOTO_BYTES) return json({ ok: false, error: 'photo_too_large' });
+
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const path = `cp${target.checkpoint_id}/lik${target.character_id}-korak${target.step}-${stamp}-${target.team_id.slice(0, 8)}.jpg`;
+  const upload = await fetch(`${url}/storage/v1/object/${BUCKET}/${path}`, {
+    method: 'POST',
+    headers: { ...storageHeaders(), 'Content-Type': 'image/jpeg', 'x-upsert': 'false' },
+    body: bytes,
+  });
+  if (!upload.ok) {
+    console.error('th-routes upload', upload.status, await upload.text().catch(() => ''));
+    return json({ error: 'photo_failed' }, 500);
+  }
+
+  const saved = await rpc('th_svc_record_photo', {
+    p_team_id: target.team_id,
+    p_checkpoint_id: target.checkpoint_id,
+    p_path: path,
+    p_size: bytes.length,
+  });
+  if (saved.error) throw new Error(saved.error.message ?? 'photo_failed');
+  return json({ ok: true, step: target.step });
+}
+
+async function photoPath(id: unknown): Promise<string | null> {
+  const { data } = await rpc<string | null>('th_svc_photo_path', { p_id: Number(id) });
+  return data ?? null;
+}
+
 type RouteState = { status: string; teams: { team_id: string; route: Route | null }[] };
 
 async function routeState(): Promise<RouteState> {
@@ -72,7 +145,7 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
 
-  let body: { action?: string; password?: string; token?: string };
+  let body: { action?: string; password?: string; token?: string; image?: string; id?: number };
   try {
     body = await req.json();
   } catch {
@@ -98,6 +171,38 @@ Deno.serve(async (req) => {
 
       const assigned = await assign([teamId], false);
       return json({ ok: true, assigned });
+    }
+
+    if (body.action === 'photo') {
+      return await savePhoto(body.token ?? '', body.image ?? '');
+    }
+
+    if (body.action === 'admin_photo_url') {
+      if (!(await isAdmin(body.password))) return json({ error: 'admin_unauthorized' }, 401);
+      const path = await photoPath(body.id);
+      if (!path) return json({ error: 'photo_not_found' }, 404);
+      const res = await fetch(`${url}/storage/v1/object/sign/${BUCKET}/${path}`, {
+        method: 'POST',
+        headers: { ...storageHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expiresIn: 3600 }),
+      });
+      const signed = await res.json().catch(() => null);
+      if (!res.ok || !signed?.signedURL) return json({ error: 'photo_not_found' }, 404);
+      return json({ ok: true, url: `${url}/storage/v1${signed.signedURL}` });
+    }
+
+    if (body.action === 'admin_delete_photo') {
+      if (!(await isAdmin(body.password))) return json({ error: 'admin_unauthorized' }, 401);
+      const path = await photoPath(body.id);
+      if (path) {
+        await fetch(`${url}/storage/v1/object/${BUCKET}`, {
+          method: 'DELETE',
+          headers: { ...storageHeaders(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prefixes: [path] }),
+        });
+      }
+      await rpc('th_svc_delete_photo', { p_id: Number(body.id) });
+      return json({ ok: true });
     }
 
     return json({ error: 'unknown_action' }, 400);

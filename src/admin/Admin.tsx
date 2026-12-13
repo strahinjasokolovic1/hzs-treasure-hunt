@@ -22,7 +22,7 @@ const RESULT_LABEL: Record<string, string> = {
   already_scanned: 'već skeniran',
   unknown_code: 'nepoznat kod',
   photo: 'fotka poslata',
-  photo_step: 'skenirao QR umesto fotke',
+  photo_required: 'QR pre fotke',
 };
 
 const time = (iso: string | null) =>
@@ -141,7 +141,7 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
     );
   }
 
-  // photos/photo ne postoje dok se ne primeni migracija za foto-checkpoint.
+  // photos ne postoje dok se ne primeni migracija za fotke.
   const { game, teams, checkpoints, scans, photos = [] } = state;
 
   return (
@@ -276,10 +276,7 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
                               {t.route.map((cp, i) => (
                                 <i
                                   key={i}
-                                  className={[
-                                    i < t.progress ? 'done' : i === t.progress ? 'next' : '',
-                                    checkpoints.find((c) => c.id === cp)?.photo ? 'photo' : '',
-                                  ].join(' ')}
+                                  className={i < t.progress ? 'done' : i === t.progress ? 'next' : ''}
                                   title={checkpoints.find((c) => c.id === cp)?.name}
                                 >
                                   {cp}
@@ -330,8 +327,8 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
               posle svakog skeniranja hint za sledeći po svom redosledu.
             </p>
             <p className="adm-muted">
-              <b>Foto-checkpoint</b> nema QR kod: tim dobija zagonetku kao i za ostale, a na lokaciji se slika
-              kamerom iz aplikacije (sa HZS okvirom). Slanjem fotke završava checkpoint, a fotka stiže ovde.
+              Na <b>svakom checkpointu</b> tim prvo pošalje fotku iz aplikacije (sa HZS okvirom), a tek onda dobija
+              skeniranje QR koda. Fotke su u Supabase Storage-u (bucket <code>treasure-hunt</code>, folderi cp1–cp5) i ovde.
             </p>
             <p className="adm-muted">
               Uz hint može da ide i <b>slika</b> (npr. rebus): tim je vidi ispod zagonetke kad otključa taj hint.
@@ -350,8 +347,8 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
                       image ? `Slika uz hint ${cp.id} je sačuvana.` : `Slika uz hint ${cp.id} je uklonjena.`,
                     )
                   }
-                  onSave={(name, hint, photo) =>
-                    run('cp', () => admin.saveCheckpoint(password, cp.id, name, hint, photo), `Checkpoint ${cp.id} je sačuvan.`)
+                  onSave={(name, hint) =>
+                    run('cp', () => admin.saveCheckpoint(password, cp.id, name, hint, true), `Checkpoint ${cp.id} je sačuvan.`)
                   }
                   onRegenerate={() =>
                     window.confirm('Nova tajna znači da stari odštampani QR kod više ne važi. Nastaviti?') &&
@@ -383,7 +380,7 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
           <PixelPanel tone="dark" className="adm-card">
             <h2>Fotke timova ({photos.length})</h2>
             {photos.length === 0 ? (
-              <p className="adm-muted">Još nema fotki sa foto-checkpointa.</p>
+              <p className="adm-muted">Još nema fotki sa checkpointa.</p>
             ) : (
               <div className="adm-photos">
                 {photos.map((p) => (
@@ -420,7 +417,7 @@ function CheckpointEditor({
   cp: AdminCheckpoint;
   password: string;
   disabled: boolean;
-  onSave: (name: string, hint: string, photo: boolean) => void;
+  onSave: (name: string, hint: string) => void;
   onSetImage: (image: string | null) => Promise<unknown>;
   onRegenerate: () => void;
 }) {
@@ -429,32 +426,27 @@ function CheckpointEditor({
   const [imageVersion, setImageVersion] = useState(0);
   const [name, setName] = useState(cp.name);
   const [hint, setHint] = useState(cp.hint);
-  const [photo, setPhoto] = useState(!!cp.photo);
-  const dirty = name !== cp.name || hint !== cp.hint || photo !== !!cp.photo;
+  const dirty = name !== cp.name || hint !== cp.hint;
 
   return (
     <form
       className="adm-cp"
       onSubmit={(e) => {
         e.preventDefault();
-        onSave(name, hint, photo);
+        onSave(name, hint);
       }}
     >
       <div className="adm-cp-head">
         <span className="adm-cp-num">{cp.id}</span>
         <input className="adm-input" value={name} onChange={(e) => setName(e.target.value)} aria-label={`Lokacija checkpointa ${cp.id}`} placeholder="Lokacija (vide samo organizatori)" />
       </div>
-      <label className="adm-cp-photo">
-        <input type="checkbox" checked={photo} onChange={(e) => setPhoto(e.target.checked)} />
-        Foto-checkpoint (bez QR koda, tim šalje fotku)
-      </label>
       <textarea
         className="adm-input"
         rows={3}
         value={hint}
         onChange={(e) => setHint(e.target.value)}
         aria-label={`Hint za checkpoint ${cp.id}`}
-        placeholder={photo ? 'Zagonetka koja vodi do mesta gde se tim slika' : 'Zagonetka koja vodi do ovog checkpointa'}
+        placeholder="Zagonetka koja vodi do ovog checkpointa"
       />
       {cp.has_image && (
         <HintImage
@@ -499,18 +491,12 @@ function CheckpointEditor({
         />
       </div>
       <div className="adm-cp-foot">
-        {photo ? (
-          <span className="adm-muted">Bez QR koda: fotka završava checkpoint</span>
-        ) : (
-          <>
-            <span className="adm-muted">
-              QR: <code>{cp.qr_secret}</code>
-            </span>
-            <button type="button" className="adm-link" onClick={onRegenerate} disabled={disabled}>
-              Novi QR
-            </button>
-          </>
-        )}
+        <span className="adm-muted">
+          QR: <code>{cp.qr_secret}</code>
+        </span>
+        <button type="button" className="adm-link" onClick={onRegenerate} disabled={disabled}>
+          Novi QR
+        </button>
         <PixelButton type="submit" disabled={disabled || !dirty || !name.trim() || !hint.trim()}>
           Sačuvaj
         </PixelButton>
@@ -545,9 +531,12 @@ function PhotoCard({
         if (!entries.some((e) => e.isIntersecting)) return;
         observer.disconnect();
         admin
-          .photo(password, photo.id)
-          .then(async (p) => {
-            const blob = await (await fetch(`data:${p.mime};base64,${p.data}`)).blob();
+          .photoUrl(password, photo.id)
+          .then(async ({ url: signed }) => {
+            // Blob (a ne sam link) da bi "Preuzmi" sacuvao fajl umesto da ga otvori.
+            const res = await fetch(signed);
+            if (!res.ok) throw new Error('photo_not_found');
+            const blob = await res.blob();
             if (cancelled) return;
             objectUrl = URL.createObjectURL(blob);
             setUrl(objectUrl);

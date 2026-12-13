@@ -135,15 +135,14 @@
     // The maximum file size allowed (e.g. "5MB", "500KB").
     "file_size_limit": "50MiB",
 
-    // Uncomment to configure local storage buckets
-    // "buckets": {
-    //   "images": {
-    //     "public": false,
-    //     "file_size_limit": "50MiB",
-    //     "allowed_mime_types": ["image/png", "image/jpeg"],
-    //     "objects_path": "./images"
-    //   }
-    // },
+    // Fotke timova (folderi cp1..cp5); pravi ga i migracija 20261213140000_photo_storage.sql.
+    "buckets": {
+      "treasure-hunt": {
+        "public": false,
+        "file_size_limit": "8MiB",
+        "allowed_mime_types": ["image/jpeg"]
+      }
+    },
 
     // Allow connections via S3 compatible clients
     "s3_protocol": {

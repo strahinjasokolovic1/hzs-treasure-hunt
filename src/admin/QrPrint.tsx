@@ -22,8 +22,7 @@ export default function QrPrint() {
       .then(async (s) =>
         setItems(
           await Promise.all(
-            // Foto-checkpointi nemaju QR kod (zavrsavaju se fotkom iz aplikacije).
-            s.checkpoints.filter((cp) => !cp.photo).map(async (cp) => ({
+            s.checkpoints.map(async (cp) => ({
               cp,
               svg: await QRCode.toString(qrPayload(cp.qr_secret), {
                 type: 'svg',
@@ -53,7 +52,7 @@ export default function QrPrint() {
       {items.map(({ cp, svg }) => (
         <section key={cp.id} className="qrp-page">
           <h1>HZS Treasure Hunt</h1>
-          <p className="qrp-lead">Pronašli ste checkpoint! Slikajte QR kod u aplikaciji.</p>
+          <p className="qrp-lead">Zadatak je urađen i fotka poslata? Slikajte QR kod u aplikaciji.</p>
           <div className="qrp-code" dangerouslySetInnerHTML={{ __html: svg }} />
           <p className="qrp-manual">
             Ručni kod: <b>{cp.qr_secret}</b>

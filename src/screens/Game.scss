@@ -605,3 +605,15 @@
     box-shadow: 0 0 0 3px $color-black;
   }
 }
+
+// Na svakom checkpointu: korak 1 fotka, korak 2 QR kod.
+.gm-step-note {
+  margin: 12px 2px 0;
+  font-size: 22px;
+  line-height: 1.05;
+  color: $color-light-green;
+}
+
+.gm-step-done {
+  color: $color-green;
+}
