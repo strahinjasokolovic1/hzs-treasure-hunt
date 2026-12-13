@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { characterById, teamName } from '@/characters/characters';
 import { Sprite } from '@/characters/Sprite';
+import { HintImage } from '@/components/HintImage';
 import { PixelButton, PixelPanel, SlimeTitle, Spinner } from '@/components/Pixel';
 import { admin, adminStart, type AdminCheckpoint, type AdminPhoto, type AdminState } from '@/lib/api';
 import { messageFor, toApiError } from '@/lib/errors';
+import { imageToJpegBase64 } from '@/lib/photo';
 import { TOTAL_CHECKPOINTS } from '@/lib/types';
 import { useLive } from '@/lib/useLive';
 import { TreasureMap } from '@/map/TreasureMap';
@@ -328,15 +330,26 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
               posle svakog skeniranja hint za sledeći po svom redosledu.
             </p>
             <p className="adm-muted">
-              <b>Foto-checkpoint</b> nema QR kod: umesto hinta tim dobija zadatak za fotku (npr. novogodišnja
-              slika), slika se kamerom iz aplikacije (sa HZS okvirom) i slanjem fotke završava checkpoint.
+              <b>Foto-checkpoint</b> nema QR kod: tim dobija zagonetku kao i za ostale, a na lokaciji se slika
+              kamerom iz aplikacije (sa HZS okvirom). Slanjem fotke završava checkpoint, a fotka stiže ovde.
+            </p>
+            <p className="adm-muted">
+              Uz hint može da ide i <b>slika</b> (npr. rebus): tim je vidi ispod zagonetke kad otključa taj hint.
             </p>
             <div className="adm-cps">
               {checkpoints.map((cp) => (
                 <CheckpointEditor
                   key={cp.id}
                   cp={cp}
+                  password={password}
                   disabled={!!busy}
+                  onSetImage={(image) =>
+                    run(
+                      'img',
+                      () => admin.setHintImage(password, cp.id, image),
+                      image ? `Slika uz hint ${cp.id} je sačuvana.` : `Slika uz hint ${cp.id} je uklonjena.`,
+                    )
+                  }
                   onSave={(name, hint, photo) =>
                     run('cp', () => admin.saveCheckpoint(password, cp.id, name, hint, photo), `Checkpoint ${cp.id} je sačuvan.`)
                   }
@@ -398,15 +411,22 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
 
 function CheckpointEditor({
   cp,
+  password,
   disabled,
   onSave,
+  onSetImage,
   onRegenerate,
 }: {
   cp: AdminCheckpoint;
+  password: string;
   disabled: boolean;
   onSave: (name: string, hint: string, photo: boolean) => void;
+  onSetImage: (image: string | null) => Promise<unknown>;
   onRegenerate: () => void;
 }) {
+  const imageRef = useRef<HTMLInputElement>(null);
+  // Menja se posle svake izmene slike, pa se pregled ucitava ponovo.
+  const [imageVersion, setImageVersion] = useState(0);
   const [name, setName] = useState(cp.name);
   const [hint, setHint] = useState(cp.hint);
   const [photo, setPhoto] = useState(!!cp.photo);
@@ -433,9 +453,51 @@ function CheckpointEditor({
         rows={3}
         value={hint}
         onChange={(e) => setHint(e.target.value)}
-        aria-label={photo ? `Zadatak za fotku, checkpoint ${cp.id}` : `Hint za checkpoint ${cp.id}`}
-        placeholder={photo ? 'Šta tim treba da slika, npr. novogodišnja fotka ispred jelke' : 'Hint koji vodi do ovog checkpointa'}
+        aria-label={`Hint za checkpoint ${cp.id}`}
+        placeholder={photo ? 'Zagonetka koja vodi do mesta gde se tim slika' : 'Zagonetka koja vodi do ovog checkpointa'}
       />
+      {cp.has_image && (
+        <HintImage
+          cacheKey={`admin:${cp.id}:${imageVersion}`}
+          load={() => admin.hintImage(password, cp.id)}
+          alt={`Slika uz hint ${cp.id}`}
+        />
+      )}
+      <div className="adm-cp-image">
+        <button type="button" className="adm-link" disabled={disabled} onClick={() => imageRef.current?.click()}>
+          {cp.has_image ? 'Promeni sliku uz hint' : '+ Slika uz hint'}
+        </button>
+        {cp.has_image && (
+          <button
+            type="button"
+            className="adm-link"
+            disabled={disabled}
+            onClick={() =>
+              window.confirm('Ukloniti sliku uz ovaj hint?') &&
+              void onSetImage(null).then(() => setImageVersion((v) => v + 1))
+            }
+          >
+            Ukloni sliku
+          </button>
+        )}
+        <input
+          ref={imageRef}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (!file) return;
+            try {
+              await onSetImage(await imageToJpegBase64(file));
+            } catch {
+              window.alert('Slika nije mogla da se obradi. Probajte JPEG ili PNG.');
+            }
+            setImageVersion((v) => v + 1);
+          }}
+        />
+      </div>
       <div className="adm-cp-foot">
         {photo ? (
           <span className="adm-muted">Bez QR koda: fotka završava checkpoint</span>

@@ -20,6 +20,7 @@ const MESSAGES: Record<string, string> = {
   photo_too_large: 'Fotka je prevelika. Slikajte ponovo.',
   photo_not_fresh: 'Fotka mora biti napravljena upravo sada, kamerom iz aplikacije.',
   photo_not_found: 'Fotka ne postoji.',
+  hint_image_not_found: 'Slika uz hint ne postoji.',
   admin_unauthorized: 'Pogrešna lozinka.',
   teams_without_route: 'Neki timovi nemaju rutu. Pokrenite igru dugmetom START.',
   game_not_started: 'Igra još nije pokrenuta.',

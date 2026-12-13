@@ -18,8 +18,11 @@ export type PublicTeam = {
   finished_at: string | null;
 };
 
-/** photo: foto-checkpoint (bez QR koda) - text je zadatak za fotku, korak se zavrsava fotkom. */
-export type Hint = { step: number; text: string; photo?: boolean };
+/**
+ * photo: foto-checkpoint (bez QR koda) - korak se zavrsava fotkom iz aplikacije.
+ * image: uz hint ide slika (npr. rebus), ucitava se posebno (hintImage).
+ */
+export type Hint = { step: number; text: string; photo?: boolean; image?: boolean };
 
 export type Me = {
   team: PublicTeam;

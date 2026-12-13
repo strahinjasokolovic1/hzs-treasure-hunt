@@ -164,6 +164,26 @@ function blobToBase64(blob: Blob): Promise<string> {
   });
 }
 
+/** Slika za hint (admin): smanji se na najvise `maxSide` px i posalje kao JPEG base64. */
+export async function imageToJpegBase64(file: Blob, maxSide = 1200): Promise<string> {
+  const source = await loadBitmap(file);
+  try {
+    const scale = Math.min(1, maxSide / Math.max(source.width, source.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(source.width * scale);
+    canvas.height = Math.round(source.height * scale);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('canvas_unavailable');
+    // Providna PNG pozadina postaje bela (JPEG nema providnost).
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    return await blobToBase64(await canvasToBlob(canvas));
+  } finally {
+    if ('close' in source) source.close();
+  }
+}
+
 /** Fotka iz kamere -> JPEG sa HZS okvirom i znackom (tim, checkpoint, vreme). */
 export async function composePhoto(file: Blob, info: { teamName: string; step: number }): Promise<ComposedPhoto> {
   const [source, logo] = await Promise.all([loadBitmap(file), loadLogo()]);

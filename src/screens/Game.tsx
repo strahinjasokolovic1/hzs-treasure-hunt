@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { characterById, teamName } from '@/characters/characters';
 import { Sprite } from '@/characters/Sprite';
+import { HintImage } from '@/components/HintImage';
 import { PixelButton, PixelPanel, SlimeTitle, Spinner } from '@/components/Pixel';
-import { me as fetchMe, logout, requestRoute, scan, submitPhoto } from '@/lib/api';
+import { me as fetchMe, hintImage, logout, requestRoute, scan, submitPhoto } from '@/lib/api';
 import { messageFor, toApiError } from '@/lib/errors';
 import { composePhoto } from '@/lib/photo';
 import { decodeQrFromFile } from '@/lib/qr';
@@ -290,8 +291,11 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
             <>
               <PixelPanel tone="purple" className="gm-photo-task">
                 <span className="gm-photo-label">Foto-zadatak #{photoTask.step}</span>
-                <p className="gm-photo-intro">Ovaj checkpoint nema QR kod. Slikajte se kamerom iz aplikacije:</p>
                 <p className="gm-photo-text">{photoTask.text}</p>
+                {photoTask.image && <HintPicture token={session.token} hint={photoTask} />}
+                <p className="gm-photo-intro">
+                  Kad stignete na lokaciju i uradite zadatak, slikajte se kamerom iz aplikacije. Ovaj checkpoint nema QR kod.
+                </p>
               </PixelPanel>
               <PixelButton size="lg" variant="green" className="gm-scan-btn" onClick={openPhotoCamera}>
                 <span className="gm-photo-icon" aria-hidden="true" />
@@ -306,6 +310,7 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
                 <PixelPanel tone="green" className="gm-hint">
                   <span className="gm-hint-label">Hint #{currentHint.step}</span>
                   <p className="gm-hint-text">{currentHint.text}</p>
+                  {currentHint.image && <HintPicture token={session.token} hint={currentHint} />}
                 </PixelPanel>
               ) : (
                 <PixelPanel tone="dark" className="gm-wait">
@@ -369,6 +374,7 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
 
       {scanState.kind !== 'idle' && (
         <ScanOverlay
+          token={session.token}
           state={scanState}
           onClose={() => setScanState({ kind: 'idle' })}
           onRetry={openCamera}
@@ -426,7 +432,19 @@ export function Game({ session, teams, game, online, onLogout }: Props) {
 
 // ---------------------------------------------------------------------------
 
+/** Slika uz hint (npr. rebus); kljuc je tim + korak, pa se ne ucitava ponovo. */
+function HintPicture({ token, hint }: { token: string; hint: Hint }) {
+  return (
+    <HintImage
+      cacheKey={`${token}:${hint.step}`}
+      load={() => hintImage(token, hint.step)}
+      alt={`Slika uz hint #${hint.step}`}
+    />
+  );
+}
+
 function ScanOverlay({
+  token,
   state,
   onClose,
   onRetry,
@@ -435,6 +453,7 @@ function ScanOverlay({
   onPhoto,
   onSendPhoto,
 }: {
+  token: string;
   state: ScanState;
   onClose: () => void;
   onRetry: () => void;
@@ -511,9 +530,10 @@ function ScanOverlay({
             <>
               <p>
                 {state.photo ? 'Fotka je sačuvana! ' : 'Bravo! '}
-                {state.hint?.photo ? 'Sledeći zadatak je fotka:' : 'Novi hint je otključan:'}
+                {state.hint?.photo ? 'Sledeći je foto-checkpoint:' : 'Novi hint je otključan:'}
               </p>
               {state.hint && <p className="gm-success-hint">{state.hint.text}</p>}
+              {state.hint?.image && <HintPicture token={token} hint={state.hint} />}
             </>
           )}
           <PixelButton onClick={onClose}>Nastavi</PixelButton>

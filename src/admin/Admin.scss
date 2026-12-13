@@ -265,6 +265,12 @@
   box-shadow: inset 0 0 0 2px $color-purple;
 }
 
+.adm-cp-image {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
 .adm-cp-head {
   display: flex;
   align-items: center;

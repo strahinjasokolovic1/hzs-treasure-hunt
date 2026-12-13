@@ -52,6 +52,10 @@ export const scan = (token: string, payload: string) =>
 export const submitPhoto = (token: string, base64: string) =>
   rpc<PhotoResult>('th_submit_photo', { p_token: token, p_image: base64 });
 
+/** Slika uz otkljucan hint (korak `step` u redosledu tima). */
+export const hintImage = (token: string, step: number) =>
+  rpc<{ mime: string; data: string }>('th_hint_image', { p_token: token, p_step: step });
+
 // ---------- Edge funkcija th-routes (nasumicne rute) ----------
 
 async function routesFn(body: Record<string, unknown>): Promise<{ ok?: boolean; assigned?: number; error?: string }> {
@@ -88,7 +92,7 @@ export type AdminTeam = PublicTeam & {
   devices: number;
 };
 
-export type AdminCheckpoint = { id: number; name: string; hint: string; qr_secret: string; photo: boolean };
+export type AdminCheckpoint = { id: number; name: string; hint: string; qr_secret: string; photo: boolean; has_image?: boolean };
 
 export type AdminPhoto = { id: number; character_id: number; checkpoint_id: number; created_at: string; size: number };
 
@@ -107,6 +111,10 @@ export const admin = {
     rpc<void>('th_admin_save_checkpoint', { p_password: pw, p_id: id, p_name: name, p_hint: hint, p_photo: photo }),
   photo: (pw: string, id: number) => rpc<{ id: number; mime: string; data: string }>('th_admin_photo', { p_password: pw, p_id: id }),
   deletePhoto: (pw: string, id: number) => rpc<void>('th_admin_delete_photo', { p_password: pw, p_id: id }),
+  hintImage: (pw: string, id: number) => rpc<{ mime: string; data: string }>('th_admin_hint_image', { p_password: pw, p_id: id }),
+  /** base64 JPEG/PNG, ili null za brisanje slike. */
+  setHintImage: (pw: string, id: number, image: string | null) =>
+    rpc<void>('th_admin_set_hint_image', { p_password: pw, p_id: id, p_image: image }),
   regenerateSecret: (pw: string, id: number) => rpc<string>('th_admin_regenerate_secret', { p_password: pw, p_id: id }),
   setStatus: (pw: string, status: 'running' | 'finished') =>
     rpc<void>('th_admin_set_status', { p_password: pw, p_status: status }),
